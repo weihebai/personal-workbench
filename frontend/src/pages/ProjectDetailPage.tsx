@@ -1,3 +1,7 @@
+import { ProjectDocuments } from './project-detail/ProjectDocuments'
+import { TaskRow } from './project-detail/TaskRow'
+import { ConfirmPayEmptyState, BrokerEmptyState } from './project-detail/PaymentEmptyStates'
+import { Metric, AssetItem } from './project-detail/ProjectMetrics'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -16,7 +20,6 @@ import {
   Clock,
   BellRing,
   Ticket,
-  FileText,
 } from 'lucide-react'
 import {
   api,
@@ -41,10 +44,8 @@ import {
   PROJECT_KIND,
   PROJECT_STATUS,
   PAYMENT_STATUS,
-  TASK_STATUS,
   REMINDER_CATEGORY,
 } from '@/lib/utils'
-import { CONTENT_KIND, CONTENT_STATUS } from '@/lib/content'
 import { ProjectFormDialog } from './ProjectFormDialog'
 import { PaymentFormDialog } from './PaymentFormDialog'
 import { MilestoneFormDialog } from './MilestoneFormDialog'
@@ -479,49 +480,7 @@ export default function ProjectDetailPage() {
         </div>
       </div>
 
-      <Card padding={false}>
-        <div className="flex items-center justify-between border-b border-[var(--border)] px-3 py-2">
-          <h3 className="flex items-center gap-1.5 text-xs font-semibold text-ink-900">
-            <FileText size={13} className="text-brand-500" /> 关联文档
-            <span className="text-[10px] font-normal text-ink-400">({projectContents?.total ?? 0})</span>
-          </h3>
-          <Button size="sm" variant="outline" loading={createProjectContent.isPending} onClick={() => createProjectContent.mutate()}>
-            <Plus size={13} /> 新建文档
-          </Button>
-        </div>
-        {contentsLoading ? (
-          <div className="space-y-2 p-2">
-            <Skeleton className="h-10" />
-            <Skeleton className="h-10" />
-          </div>
-        ) : contentsError ? (
-          <p className="px-3 py-4 text-center text-xs text-red-500">关联文档加载失败</p>
-        ) : projectContents && projectContents.items.length > 0 ? (
-          <div className="divide-y divide-[var(--border)]">
-            {projectContents.items.map((content) => {
-              const kind = CONTENT_KIND[content.kind]
-              const status = CONTENT_STATUS[content.status]
-              return (
-                <Link
-                  key={content.id}
-                  to={`/contents/${content.id}`}
-                  className="flex min-w-0 items-center gap-2 px-3 py-2 transition-colors hover:bg-ink-50/70"
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-xs font-medium text-ink-800">{content.title || '未命名内容'}</span>
-                    {content.excerpt && <span className="mt-0.5 block truncate text-[10px] text-ink-400">{content.excerpt}</span>}
-                  </span>
-                  <Badge soft={kind.soft}>{kind.label}</Badge>
-                  <Badge soft={status.soft}>{status.label}</Badge>
-                  <span className="shrink-0 text-[10px] text-ink-400">{fmtDate(content.updatedAt)}</span>
-                </Link>
-              )
-            })}
-          </div>
-        ) : (
-          <p className="px-3 py-4 text-center text-xs text-ink-400">还没有关联文档，可在内容库中关联到此项目</p>
-        )}
-      </Card>
+      <ProjectDocuments projectContents={projectContents} contentsLoading={contentsLoading} contentsError={contentsError} creating={createProjectContent.isPending} onCreate={() => createProjectContent.mutate()} />
 
       {/* ④ 收款：公司项目不走这里 */}
       {!isCompany && (
@@ -907,48 +866,6 @@ export default function ProjectDetailPage() {
   )
 }
 
-// 任务行：点标题编辑，点徽章推进状态，悬停出现删除
-function TaskRow({
-  task,
-  onEdit,
-  onAdvance,
-  onDelete,
-}: {
-  task: Task
-  onEdit: () => void
-  onAdvance: () => void
-  onDelete: () => void
-}) {
-  const ts = dictOf(TASK_STATUS, task.status)
-  return (
-    <div className="group flex items-center gap-2 rounded-md px-1.5 py-1.5 hover:bg-ink-50">
-      <button type="button" onClick={onEdit} className="flex min-w-0 flex-1 items-start gap-2 text-left">
-        <span className={cn('dot mt-1', ts.color)} />
-        <span
-          className={cn(
-            'line-clamp-2 text-xs sm:line-clamp-1',
-            task.status === 'done' && 'text-ink-400 line-through',
-          )}
-        >
-          {task.title}
-        </span>
-        {task.dueDate && <span className="shrink-0 text-[10px] text-ink-400">{fmtDate(task.dueDate)}</span>}
-      </button>
-      <button type="button" title="点一下切换：待办 → 进行中 → 已完成" onClick={onAdvance} className="shrink-0">
-        <Badge soft={ts.soft}>{ts.label}</Badge>
-      </button>
-      <button
-        type="button"
-        title="删除任务"
-        onClick={onDelete}
-        className="shrink-0 opacity-0 transition-opacity group-hover:opacity-100"
-      >
-        <Trash2 size={12} className="text-ink-300 hover:text-red-500" />
-      </button>
-    </div>
-  )
-}
-
 // 项目页点徽章推进状态：常用三步循环，待验收点一下算完成
 function nextTaskStatus(s: string) {
   if (s === 'todo') return 'doing'
@@ -961,134 +878,4 @@ function todayInput() {
   const d = new Date()
   const p = (x: number) => String(x).padStart(2, '0')
   return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate())
-}
-
-// 直客项目的收款空态：先干活后收钱，这里空着才正常。
-// 主推「确认收货」这一步——把验收时点记下来，账期从这天起算，拖着不结会自己变逾期。
-function ConfirmPayEmptyState({
-  net,
-  onConfirm,
-  onManual,
-}: {
-  net: number
-  onConfirm: () => void
-  onManual: () => void
-}) {
-  return (
-    <div className="px-3 py-4">
-      <div className="rounded-lg border border-brand-200 bg-brand-50/50 px-3 py-2.5">
-        <p className="text-[11px] font-semibold text-brand-700">
-          先干活，客户确认收货后再来记收款，完全来得及
-        </p>
-        <p className="mt-1 text-[11px] leading-relaxed text-ink-500">
-          客户（或中介）点头的那一刻点下面的按钮：记一笔应收、把今天存成确认收货日，
-          之后超过账期还没到账会自动标逾期。
-        </p>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <Button size="sm" onClick={onConfirm}>
-            <CheckCircle2 size={13} /> 客户确认收货了 · 记应收{net > 0 ? ' ' + money(net) : ''}
-          </Button>
-          <span className="text-[10px] text-ink-400">金额按剩余待收预填，可改</span>
-        </div>
-        <button
-          onClick={onManual}
-          className="mt-2 text-[10px] text-ink-400 underline decoration-dotted hover:text-ink-600"
-        >
-          收定金或分几次结？手动添加
-        </button>
-      </div>
-    </div>
-  )
-}
-
-// 中介项目的收款空态：强调「就一笔」，而不是引导用户去拆分期。
-// 两种记法：要盯的提前记约定日（超时自动标逾期）；
-// 平台自动确认、稳到账的，等钱到了直接记一笔已收。
-function BrokerEmptyState({
-  net,
-  broker,
-  onAdd,
-  onInstant,
-  onDivide,
-}: {
-  net: number
-  broker?: string
-  onAdd: () => void
-  onInstant: () => void
-  onDivide: () => void
-}) {
-  return (
-    <div className="px-3 py-4">
-      <div className="rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2.5">
-        <p className="text-[11px] font-semibold text-amber-800">
-          这个项目走中介，通常只有一笔收款
-        </p>
-        <p className="mt-1 text-[11px] leading-relaxed text-ink-500">
-          客户把钱付给{broker ? '「' + broker + '」' : '中介'}，你开发交付、客户确认收货后，
-          中介再结给你。所以只需要记一条：<b className="text-ink-700">中介欠你多少、说好哪天结</b>。
-        </p>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <Button size="sm" onClick={onAdd}>
-            <Plus size={13} /> 记中介结款{net > 0 ? ' ' + money(net) : ''}
-          </Button>
-          <Button size="sm" variant="outline" onClick={onInstant}>
-            <CheckCircle2 size={13} /> 钱已到账 · 直接记已收
-          </Button>
-        </div>
-        <p className="mt-1.5 text-[10px] leading-relaxed text-ink-400">
-          左边提前记好约定日期，到点没到账自动标逾期；像平台自动确认收货、次月必结的，
-          用右边等钱到了记一笔就行。
-        </p>
-        <button
-          onClick={onDivide}
-          className="mt-2 text-[10px] text-ink-400 underline decoration-dotted hover:text-ink-600"
-        >
-          中介也分几次给？手动添加多笔
-        </button>
-      </div>
-    </div>
-  )
-}
-
-function Metric({ label, value, tone }: { label: string; value: string; tone?: 'emerald' | 'amber' }) {
-  return (
-    <div className="rounded-md bg-ink-50/70 px-2 py-1.5">
-      <p className="text-[10px] text-ink-400">{label}</p>
-      <p
-        className={cn(
-          'tabular text-[13px] font-bold',
-          tone === 'emerald' ? 'text-emerald-600' : tone === 'amber' ? 'text-amber-600' : 'text-ink-900',
-        )}
-      >
-        {value}
-      </p>
-    </div>
-  )
-}
-
-function AssetItem({
-  icon,
-  label,
-  value,
-  href,
-}: {
-  icon: React.ReactNode
-  label: string
-  value: string
-  href?: string
-}) {
-  const content = (
-    <span className="flex min-w-0 items-center gap-1">
-      <span className="text-ink-400">{icon}</span>
-      <span className="text-ink-400">{label}</span>
-      <span className={cn('truncate', href ? 'text-sky-600 hover:underline' : 'text-ink-600')}>{value}</span>
-    </span>
-  )
-  if (href)
-    return (
-      <a href={href} target="_blank" rel="noreferrer" className="max-w-full">
-        {content}
-      </a>
-    )
-  return <span className="max-w-full">{content}</span>
 }

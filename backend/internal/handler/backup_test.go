@@ -37,6 +37,19 @@ func TestBackupExcludesAndPreservesR2Settings(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	secret, err := h1.encryptSecret("smtp-password")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h1.saveSetting(smtpPasswordKey, secret); err != nil {
+		t.Fatal(err)
+	}
+	if err := h1.saveSetting(smtpEnabledKey, "1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := h1.DB.Create(&model.FilingMonitor{Name: "backup filing", Credentials: secret, SessionState: "connected"}).Error; err != nil {
+		t.Fatal(err)
+	}
 
 	zipBytes := doExport(t, h1)
 	zr, err := zip.NewReader(bytes.NewReader(zipBytes), int64(len(zipBytes)))
@@ -80,6 +93,20 @@ func TestBackupExcludesAndPreservesR2Settings(t *testing.T) {
 	if n != 0 {
 		t.Fatalf("备份包不应包含 R2 配置，实际 %d 条", n)
 	}
+	var protected int
+	if err := db.QueryRow("SELECT COUNT(*) FROM settings WHERE `key` IN (?, ?)", smtpPasswordKey, smtpEnabledKey).Scan(&protected); err != nil {
+		t.Fatal(err)
+	}
+	if protected != 0 {
+		t.Fatalf("SMTP credentials/settings leaked into backup: %d", protected)
+	}
+	var filingCredentials string
+	if err := db.QueryRow("SELECT credentials FROM filing_monitors WHERE name = ? LIMIT 1", "backup filing").Scan(&filingCredentials); err != nil {
+		t.Fatal(err)
+	}
+	if filingCredentials != "" {
+		t.Fatalf("filing credentials leaked into backup: %q", filingCredentials)
+	}
 
 	h2 := newBackupTestHandler(t)
 	current := map[string]string{
@@ -92,6 +119,8 @@ func TestBackupExcludesAndPreservesR2Settings(t *testing.T) {
 		t.Fatal(err)
 	}
 	current[r2CredentialValueKey] = encrypted
+	current[smtpHostKey] = "smtp.example.test"
+	current[smtpEnabledKey] = "1"
 	for key, value := range current {
 		if err := h2.saveSetting(key, value); err != nil {
 			t.Fatal(err)

@@ -92,9 +92,13 @@ func (h *Handler) ExportBackup(c *gin.Context) {
 		serverErr(c, fmt.Errorf("生成数据库快照失败: %w", err))
 		return
 	}
-	// R2 凭据与当前机器绑定，不写入备份包。
-	if err := stripSettings(dbPath, r2SettingKeys); err != nil {
+	// 机密凭据依赖当前机器密钥，不能随备份迁移。
+	if err := stripSettings(dbPath, append(append([]string{}, r2SettingKeys...), smtpSettingKeys...)); err != nil {
 		serverErr(c, fmt.Errorf("清理备份配置失败: %w", err))
+		return
+	}
+	if err := stripFilingCredentials(dbPath); err != nil {
+		serverErr(c, fmt.Errorf("清理备案会话失败: %w", err))
 		return
 	}
 	dbStat, err := os.Stat(dbPath)
@@ -412,18 +416,17 @@ func (h *Handler) ImportBackup(c *gin.Context) {
 		return
 	}
 
-	currentR2 := map[string]string{}
-	for _, key := range r2SettingKeys {
-		currentR2[key] = h.settingValue(key)
+	currentSettings := map[string]string{}
+	for _, key := range append(append([]string{}, r2SettingKeys...), smtpSettingKeys...) {
+		currentSettings[key] = h.settingValue(key)
 	}
 	counts, err := h.restoreDatabase(restoreDBPath, tables)
 	if err != nil {
 		serverErr(c, err)
 		return
 	}
-	// R2 凭据与当前机器绑定，不随备份迁移；恢复后保留当前设置，
-	// 由用户在新环境设置页重新配置。
-	for key, value := range currentR2 {
+	// 凭据与当前机器绑定，恢复时保留目标环境的 R2 和 SMTP 配置。
+	for key, value := range currentSettings {
 		if err := h.saveSetting(key, value); err != nil {
 			serverErr(c, err)
 			return
@@ -503,6 +506,16 @@ func (h *Handler) ImportBackup(c *gin.Context) {
 		"filesRestored": filesRestored,
 		"filesSkipped":  filesSkipped,
 	})
+}
+
+func stripFilingCredentials(dbPath string) error {
+	db, err := sql.Open("sqlite", filepath.ToSlash(dbPath)+"?_pragma=busy_timeout(2000)")
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	_, err = db.Exec("UPDATE filing_monitors SET credentials = '', session_state = ?", "disconnected")
+	return err
 }
 
 func stripSettings(dbPath string, keys []string) error {

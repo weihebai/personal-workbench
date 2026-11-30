@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ListChecks, Images } from 'lucide-react'
-import { api, errMsg, type Project, type Task } from '@/lib/api'
+import { api, errMsg, type Attachment, type Project, type Task } from '@/lib/api'
 import { Button } from '@/components/ui/Button'
 import { Field, Input, Textarea } from '@/components/ui/Input'
 import { Select, type Option } from '@/components/ui/Select'
@@ -49,7 +49,6 @@ export function TaskFormDialog({
     priority: task?.priority ?? 'normal',
     kind: task?.kind ?? defaultKind ?? 'freelance',
     bucket: task?.bucket ?? 'next',
-    context: task?.context ?? '',
     waitingFor: task?.waitingFor ?? '',
     followUpAt: toDateInput(task?.followUpAt),
     dueDate: toDateInput(task?.dueDate),
@@ -64,6 +63,55 @@ export function TaskFormDialog({
   // 新建时只留必用字段，其余收进「更多选项」；编辑时展开完整表单
   const quickMode = !isEdit
   const [showMore, setShowMore] = useState(false)
+  const descRef = useRef<HTMLTextAreaElement>(null)
+  // 新建任务还没有 id，图片先暂存，建完再上传并把地址插进描述
+  const [pendingImgs, setPendingImgs] = useState<File[]>([])
+  const [activeUploads, setActiveUploads] = useState(0)
+  const uploading = activeUploads > 0
+  const createdTaskId = useRef<number | null>(null)
+  const uploadedImages = useRef(new Map<File, Attachment>())
+
+  const insertIntoDesc = (text: string) => {
+    const el = descRef.current
+    if (!el) {
+      setForm((f) => ({ ...f, desc: (f.desc ? f.desc + '\n' : '') + text }))
+      return
+    }
+    const start = el.selectionStart ?? el.value.length
+    const end = el.selectionEnd ?? el.value.length
+    setForm((f) => ({ ...f, desc: f.desc.slice(0, start) + text + f.desc.slice(end) }))
+    requestAnimationFrame(() => {
+      el.focus()
+      const pos = start + text.length
+      el.setSelectionRange(pos, pos)
+    })
+  }
+
+  // 描述里粘贴截图：上传为任务附件，再把 Markdown 图片语法插到光标处
+  const pasteImages = async (files: File[]) => {
+    const imgs = files.filter((f) => f.type.startsWith('image/'))
+    if (!imgs.length) return
+    if (!isEdit) {
+      setPendingImgs((prev) => [...prev, ...imgs])
+      return
+    }
+    setActiveUploads((count) => count + 1)
+    setErr('')
+    try {
+      for (const f of imgs) {
+        const fd = new FormData()
+        fd.append('file', f)
+        fd.append('taskId', String(task!.id))
+        const a = (await api.post<Attachment>('/attachments', fd)).data
+        insertIntoDesc(`![${a.name.replace(/[[\]]/g, '') || '图片'}](${a.url})\n`)
+      }
+      qc.invalidateQueries({ queryKey: ['attachments'] })
+    } catch (e) {
+      setErr(errMsg(e, '图片上传失败'))
+    } finally {
+      setActiveUploads((count) => count - 1)
+    }
+  }
 
   const { data: projects } = useQuery({
     queryKey: ['projects-lite'],
@@ -81,7 +129,31 @@ export function TaskFormDialog({
         budget: Number(form.budget) || 0,
       }
       if (isEdit) return (await api.put(`/tasks/${task!.id}`, payload)).data
-      return (await api.post('/tasks', payload)).data
+      if (createdTaskId.current === null) {
+        const created = (await api.post<Task>('/tasks', payload)).data
+        createdTaskId.current = created.id
+        qc.invalidateQueries({ queryKey: ['tasks'] })
+      }
+      const taskId = createdTaskId.current
+      // 新建时暂存的图片：任务建好后补传，并把图片语法追加到描述末尾
+      if (pendingImgs.length > 0) {
+        let desc = payload.desc ?? ''
+        for (const f of pendingImgs) {
+          const fd = new FormData()
+          fd.append('file', f)
+          fd.append('taskId', String(taskId))
+          let a = uploadedImages.current.get(f)
+          if (!a) {
+            a = (await api.post<Attachment>('/attachments', fd)).data
+            uploadedImages.current.set(f, a)
+          }
+          desc += `${desc ? '\n' : ''}![${a.name.replace(/[[\]]/g, '') || '图片'}](${a.url})`
+        }
+        await api.put(`/tasks/${taskId}`, { ...payload, desc })
+      }
+      else await api.put(`/tasks/${taskId}`, payload)
+      qc.invalidateQueries({ queryKey: ['attachments'] })
+      return { id: taskId }
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['tasks'] })
@@ -137,6 +209,7 @@ export function TaskFormDialog({
           <Button
             size="sm"
             loading={save.isPending}
+            disabled={uploading}
             onClick={() => {
               if (!form.title.trim()) return setErr('任务标题必填')
               setErr('')
@@ -163,9 +236,6 @@ export function TaskFormDialog({
           </Field>
           <Field label="归类" hint="收集箱先记下，理顺后再进「下一步」">
             <Select value={form.bucket} onChange={setV('bucket')} options={bucketOpts} />
-          </Field>
-          <Field label="上下文" hint="@电脑 / @微信 / @外出，逗号分隔">
-            <Input value={form.context} onChange={set('context')} placeholder="@电脑,@微信" />
           </Field>
           {!lockProject && (
             <Field label="所属项目">
@@ -222,13 +292,29 @@ export function TaskFormDialog({
             onClick={() => setShowMore((v) => !v)}
             className="text-[11px] text-ink-400 underline decoration-dotted hover:text-ink-600"
           >
-            {showMore ? '收起更多选项' : '更多选项：提前提醒、工时、描述、验收标准、备注'}
+            {showMore ? '收起更多选项' : '更多选项：提前提醒、工时、描述、验收标准、处理记录'}
           </button>
         )}
         {(!quickMode || showMore) && (
           <>
-        <Field label="描述">
-          <Textarea value={form.desc} onChange={set('desc')} rows={2} />
+        <Field label="描述" hint="任务要做什么；AI 执行时会读这段，可直接粘贴截图">
+          <Textarea
+            ref={descRef}
+            value={form.desc}
+            onChange={set('desc')}
+            rows={3}
+            onPaste={(e) => {
+              const files = Array.from(e.clipboardData?.files ?? [])
+              if (files.some((f) => f.type.startsWith('image/'))) {
+                e.preventDefault()
+                void pasteImages(files)
+              }
+            }}
+          />
+          {uploading && <p className="text-[10px] text-ink-400">图片上传中…</p>}
+          {!isEdit && pendingImgs.length > 0 && (
+            <p className="text-[10px] text-amber-600">已暂存 {pendingImgs.length} 张图片，保存任务后自动插入描述</p>
+          )}
         </Field>
         <Field
           label="验收标准"
@@ -241,8 +327,8 @@ export function TaskFormDialog({
             placeholder={'如：\n页面 /login 可正常登录并跳转\n接口返回 200 且无控制台报错'}
           />
         </Field>
-        {/* 备注紧跟验收标准：AI 的交付物和自检记录都写在这里，验收时一眼能对照 */}
-        <Field label="备注">
+        {/* 处理记录：AI 交付说明、自检结论、打回原因都会追加到这里，和「描述」不是一回事 */}
+        <Field label="处理记录" hint="AI 自检结论、打回原因会自动追加；描述写要做什么，这里留过程">
           <Textarea value={form.note} onChange={set('note')} rows={2} />
         </Field>
           </>

@@ -10,6 +10,7 @@ import (
 	"personal-workbench/internal/model"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 // GTD 归类桶：与看板 status 是两个维度，取值固定，写入前统一校验。
@@ -24,18 +25,19 @@ func normalizeBucket(b string) string {
 
 func validBucket(b string) bool { return taskBuckets[b] }
 
+// 日期字段按其日历日期比较，不让 SQLite 的时区转换改变截止日。
+func taskToday() string { return time.Now().Format("2006-01-02") }
+
 // 截止状态：normal 正常 / soon 临近 / overdue 已逾期
 func dueState(t *time.Time, remindDays int) string {
 	if t == nil {
 		return ""
 	}
 	now := time.Now()
-	// 以日为单位比较
-	due := time.Date(t.Year(), t.Month(), t.Day(), 23, 59, 59, 0, t.Location())
-	if now.After(due) {
+	if t.Format("2006-01-02") < now.Format("2006-01-02") {
 		return "overdue"
 	}
-	if t.AddDate(0, 0, remindDays).Before(now) {
+	if t.Format("2006-01-02") <= now.AddDate(0, 0, remindDays).Format("2006-01-02") {
 		return "soon"
 	}
 	return "normal"
@@ -69,11 +71,8 @@ func (h *Handler) ListTasks(c *gin.Context) {
 	if id := queryUint(c, "projectId"); id != nil {
 		q = q.Where("project_id = ?", *id)
 	}
-	if v := strings.TrimSpace(c.Query("context")); v != "" {
-		q = q.Where("context LIKE ?", "%"+v+"%")
-	}
 	if c.Query("overdue") == "1" {
-		q = q.Where("due_date IS NOT NULL AND due_date < ? AND status NOT IN ?", time.Now(), []string{"done", "canceled", "archived"})
+		q = q.Where("due_date IS NOT NULL AND substr(due_date, 1, 10) < ? AND status NOT IN ?", taskToday(), []string{"done", "canceled", "archived"})
 	}
 
 	var total int64
@@ -167,7 +166,6 @@ type taskInput struct {
 	Priority        string  `json:"priority"`
 	Kind            string  `json:"kind"`
 	Bucket          string  `json:"bucket"`
-	Context         string  `json:"context"`
 	WaitingFor      string  `json:"waitingFor"`
 	FollowUpAt      string  `json:"followUpAt"`
 	DueDate         string  `json:"dueDate"`
@@ -193,7 +191,7 @@ func (h *Handler) CreateTask(c *gin.Context) {
 		Title: in.Title, Desc: in.Desc, AcceptCriteria: in.AcceptCriteria,
 		ProjectID: in.ProjectID, ClientID: in.ClientID,
 		Status: in.Status, Priority: in.Priority, Kind: in.Kind,
-		Bucket: normalizeBucket(in.Bucket), Context: in.Context, WaitingFor: in.WaitingFor,
+		Bucket: normalizeBucket(in.Bucket), WaitingFor: in.WaitingFor,
 		FollowUpAt: mustParseDate(in.FollowUpAt),
 		DueDate:    mustParseDate(in.DueDate), RemindAt: mustParseLocal(in.RemindAt), RemindDays: in.RemindDays,
 		EstimateMinutes: in.EstimateMinutes, ActualMinutes: in.ActualMinutes,
@@ -208,12 +206,42 @@ func (h *Handler) CreateTask(c *gin.Context) {
 	if t.Kind == "" {
 		t.Kind = "freelance"
 	}
+	if in.Bucket != "" && !validBucket(in.Bucket) {
+		badRequest(c, "归类桶不合法")
+		return
+	}
+	if !validTaskEnum("status", t.Status) || !validTaskEnum("priority", t.Priority) || !validTaskEnum("kind", t.Kind) {
+		badRequest(c, "任务状态、优先级或类型无效")
+		return
+	}
+	if t.ProjectID != nil && !referenceExists(h.DB, &model.Project{}, *t.ProjectID) {
+		badRequest(c, "关联项目不存在")
+		return
+	}
+	if t.ClientID != nil && !referenceExists(h.DB, &model.Client{}, *t.ClientID) {
+		badRequest(c, "关联客户不存在")
+		return
+	}
 	if err := h.DB.Create(&t).Error; err != nil {
 		serverErr(c, err)
 		return
 	}
 	t.No = taskNo(t.ID)
 	c.JSON(http.StatusCreated, t)
+}
+
+func validTaskEnum(field, value string) bool {
+	allowed := map[string]map[string]bool{
+		"status":   {"todo": true, "doing": true, "review": true, "done": true, "canceled": true, "archived": true},
+		"priority": {"low": true, "normal": true, "high": true, "urgent": true},
+		"kind":     {"company": true, "personal": true, "freelance": true, "life": true},
+	}
+	return allowed[field][value]
+}
+
+func referenceExists(db *gorm.DB, value any, id uint) bool {
+	var count int64
+	return db.Model(value).Where("id = ?", id).Count(&count).Error == nil && count > 0
 }
 
 func (h *Handler) UpdateTask(c *gin.Context) {
@@ -234,14 +262,32 @@ func (h *Handler) UpdateTask(c *gin.Context) {
 		return
 	}
 	updates := map[string]any{}
-	strFields := map[string]string{"title": "title", "desc": "desc", "status": "status", "priority": "priority", "kind": "kind", "note": "note", "acceptCriteria": "accept_criteria", "executor": "executor", "sessionId": "session_id", "runState": "run_state", "repoPath": "repo_path",
-		"bucket": "bucket", "context": "context", "waitingFor": "waiting_for"}
-	for js, col := range strFields {
-		if v, ok := raw[js]; ok {
-			updates[col] = v
+	for _, key := range []string{"status", "priority", "kind"} {
+		if rawValue, exists := raw[key]; exists {
+			value, ok := rawValue.(string)
+			if !ok || !validTaskEnum(key, value) {
+				badRequest(c, "无效的 "+key)
+				return
+			}
 		}
 	}
-	if s, ok := updates["bucket"].(string); ok && !validBucket(s) {
+	strFields := map[string]string{"title": "title", "desc": "desc", "status": "status", "priority": "priority", "kind": "kind", "note": "note", "acceptCriteria": "accept_criteria", "executor": "executor", "sessionId": "session_id", "runState": "run_state", "repoPath": "repo_path",
+		"bucket": "bucket", "waitingFor": "waiting_for"}
+	for js, col := range strFields {
+		if v, ok := raw[js]; ok {
+			value, ok := v.(string)
+			if !ok {
+				badRequest(c, "无效的 "+js)
+				return
+			}
+			updates[col] = value
+		}
+	}
+	if title, exists := updates["title"]; exists && strings.TrimSpace(title.(string)) == "" {
+		badRequest(c, "任务标题必填")
+		return
+	}
+	if bucket, exists := updates["bucket"]; exists && !validBucket(bucket.(string)) {
 		badRequest(c, "归类桶不合法")
 		return
 	}
@@ -249,11 +295,29 @@ func (h *Handler) UpdateTask(c *gin.Context) {
 		s, _ := v.(string)
 		updates["follow_up_at"] = mustParseDate(s)
 	}
-	if v, ok := raw["projectId"]; ok {
-		updates["project_id"] = v
-	}
-	if v, ok := raw["clientId"]; ok {
-		updates["client_id"] = v
+	for _, ref := range []struct {
+		key, column string
+		model       any
+	}{
+		{"projectId", "project_id", &model.Project{}},
+		{"clientId", "client_id", &model.Client{}},
+	} {
+		if value, exists := raw[ref.key]; exists {
+			if value == nil {
+				updates[ref.column] = nil
+				continue
+			}
+			n, ok := value.(float64)
+			if !ok || n <= 0 || n != float64(uint(n)) {
+				badRequest(c, "无效的 "+ref.key)
+				return
+			}
+			if !referenceExists(h.DB, ref.model, uint(n)) {
+				badRequest(c, "关联记录不存在")
+				return
+			}
+			updates[ref.column] = uint(n)
+		}
 	}
 	if v, ok := raw["dueDate"]; ok {
 		s, _ := v.(string)

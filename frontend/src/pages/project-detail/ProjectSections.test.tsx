@@ -1,0 +1,30 @@
+import { fireEvent, render, screen, cleanup } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, expect, it, vi } from 'vitest'
+import { ProjectDocuments } from './ProjectDocuments'
+import { ConfirmPayEmptyState, BrokerEmptyState } from './PaymentEmptyStates'
+import type { Content } from '@/lib/api'
+
+afterEach(cleanup)
+
+it('关联文档保留详情链接、数量和新建行为', () => {
+  const create = vi.fn()
+  render(<MemoryRouter><ProjectDocuments projectContents={{ total: 1, items: [{ id: 7, title: '项目文档', kind: 'note', status: 'draft', excerpt: '摘要', updatedAt: '2026-11-30' } as Content] }} contentsLoading={false} contentsError={false} creating={false} onCreate={create} /></MemoryRouter>)
+  expect(screen.getByRole('link', { name: /项目文档/ })).toHaveAttribute('href', '/contents/7')
+  fireEvent.click(screen.getByRole('button', { name: /新建文档/ }))
+  expect(create).toHaveBeenCalledOnce()
+})
+
+it('直客与中介收款空态保留各自操作', () => {
+  const confirm = vi.fn(), manual = vi.fn(), add = vi.fn(), instant = vi.fn(), divide = vi.fn()
+  const { unmount } = render(<ConfirmPayEmptyState net={100} onConfirm={confirm} onManual={manual} />)
+  fireEvent.click(screen.getByRole('button', { name: /客户确认收货了/ }))
+  fireEvent.click(screen.getByRole('button', { name: /手动添加/ }))
+  expect(confirm).toHaveBeenCalledOnce(); expect(manual).toHaveBeenCalledOnce()
+  unmount()
+  render(<BrokerEmptyState net={100} broker="渠道" onAdd={add} onInstant={instant} onDivide={divide} />)
+  fireEvent.click(screen.getByRole('button', { name: /记中介结款/ }))
+  fireEvent.click(screen.getByRole('button', { name: /钱已到账/ }))
+  fireEvent.click(screen.getByRole('button', { name: /手动添加多笔/ }))
+  expect(add).toHaveBeenCalledOnce(); expect(instant).toHaveBeenCalledOnce(); expect(divide).toHaveBeenCalledOnce()
+})

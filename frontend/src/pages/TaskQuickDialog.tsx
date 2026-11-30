@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Bell, Images, ListChecks } from 'lucide-react'
+import { Bell, FileText, Images, ListChecks } from 'lucide-react'
 import { api, type Task } from '@/lib/api'
 import { Button } from '@/components/ui/Button'
 import { Badge, Dialog } from '@/components/ui/Layout'
 import { TASK_STATUS, cn } from '@/lib/utils'
+import { MarkdownView } from '@/components/content/MarkdownView'
 import { SubtaskList } from './SubtaskList'
 import { TaskCompleteDialog } from '@/components/TaskCompleteDialog'
 import { AttachmentGallery } from './AttachmentGallery'
@@ -129,6 +130,16 @@ export function TaskQuickDialog({
               className="rounded-md bg-ink-50/70 px-2 py-1 text-xs text-ink-800 outline-none focus:bg-white focus:ring-1 focus:ring-brand-300"
             />
             <span className="text-[10px] text-ink-400">到点发邮件</span>
+          </div>
+        )}
+
+        {task.desc && (
+          <div className="rounded-lg border border-[var(--border)] p-2.5">
+            <div className="mb-1.5 flex items-center gap-1.5">
+              <FileText size={13} className="text-ink-400" />
+              <span className="text-xs font-medium text-ink-700">说明</span>
+            </div>
+            <MarkdownView className="text-[11px] leading-relaxed text-ink-600">{task.desc}</MarkdownView>
           </div>
         )}
 

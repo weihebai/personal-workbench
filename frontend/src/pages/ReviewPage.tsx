@@ -12,7 +12,6 @@ interface ReviewTask {
   bucket: string
   status: string
   kind: string
-  context: string
   waitingFor: string
   followUpAt?: string | null
   dueDate?: string | null
@@ -66,7 +65,6 @@ function Section({
               >
                 {t.title}
               </Link>
-              {t.context && <span className="shrink-0 text-[10px] text-ink-400">{t.context}</span>}
               {t.waitingFor && <span className="shrink-0 text-[10px] text-amber-600">等 {t.waitingFor}</span>}
               {t.projectName && (
                 <span data-private className="hidden shrink-0 sm:block">

@@ -19,7 +19,6 @@ type reviewTask struct {
 	Bucket      string     `json:"bucket"`
 	Status      string     `json:"status"`
 	Kind        string     `json:"kind"`
-	Context     string     `json:"context"`
 	WaitingFor  string     `json:"waitingFor"`
 	FollowUpAt  *time.Time `json:"followUpAt"`
 	DueDate     *time.Time `json:"dueDate"`
@@ -59,7 +58,6 @@ func (h *Handler) Review(c *gin.Context) {
 
 	buckets := map[string][]reviewTask{}
 	overdue := make([]reviewTask, 0)
-	now := time.Now()
 	for _, t := range tasks {
 		bucket := t.Bucket
 		if bucket == "" {
@@ -67,7 +65,7 @@ func (h *Handler) Review(c *gin.Context) {
 		}
 		v := reviewTask{
 			ID: t.ID, No: taskNo(t.ID), Title: t.Title, Bucket: bucket, Status: t.Status, Kind: t.Kind,
-			Context: t.Context, WaitingFor: t.WaitingFor, FollowUpAt: t.FollowUpAt,
+			WaitingFor: t.WaitingFor, FollowUpAt: t.FollowUpAt,
 			DueDate: t.DueDate, ProjectID: t.ProjectID,
 		}
 		if t.ProjectID != nil {
@@ -75,7 +73,7 @@ func (h *Handler) Review(c *gin.Context) {
 		}
 		buckets[bucket] = append(buckets[bucket], v)
 		// 逾期只看真正还开着的执行中/待办，归档与取消不提醒
-		if t.DueDate != nil && t.DueDate.Before(now) && (t.Status == "todo" || t.Status == "doing") {
+		if t.DueDate != nil && dueState(t.DueDate, t.RemindDays) == "overdue" && (t.Status == "todo" || t.Status == "doing") {
 			overdue = append(overdue, v)
 		}
 	}

@@ -49,12 +49,6 @@ export function minutesToHours(m?: number) {
   return `${(n / 60).toFixed(n % 60 === 0 ? 0 : 1)}h`
 }
 
-export function daysBetween(a: string | Date, b: string | Date = new Date()) {
-  const d1 = new Date(a).getTime()
-  const d2 = new Date(b).getTime()
-  return Math.ceil((d1 - d2) / 86400000)
-}
-
 /* ---------- 业务字典 ---------- */
 
 export const PROJECT_KIND = {

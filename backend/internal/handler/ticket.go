@@ -42,10 +42,6 @@ func parseTicketNo(s string) (uint, bool) {
 	return uint(v), true
 }
 
-type ticketMessageView struct {
-	model.TicketMessage
-}
-
 // 批量补齐只读字段：项目名 / 客户名 / 编号 / 消息数 / 访问路径。
 func (h *Handler) decorateTickets(list []model.Ticket, withDetail bool) {
 	if len(list) == 0 {

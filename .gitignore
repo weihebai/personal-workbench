@@ -22,4 +22,6 @@ brand/
 
 # agent 会话工作区（计划稿等）与本地构建产物
 .zcode/
+.alma-snapshots/
+.dsh-ops/
 *.exe
