@@ -6,6 +6,7 @@ import { api, errMsg } from '@/lib/api'
 import { Button } from '@/components/ui/Button'
 import { Field, Input } from '@/components/ui/Input'
 import { Card } from '@/components/ui/Layout'
+import { confirmAction } from '@/components/ui/Confirm'
 
 type Msg = { type: 'ok' | 'err'; text: string }
 
@@ -191,9 +192,13 @@ export default function R2Settings() {
             variant="ghost"
             loading={clearR2.isPending}
             onClick={() => {
-              if (confirm('切换回本地存储后，新图片会写入服务器磁盘；R2 中的已有图片不会删除。确定继续？')) {
-                clearR2.mutate()
-              }
+              void confirmAction({
+                title: '切换回本地存储',
+                description: '之后的新图片会写入服务器磁盘，R2 中的已有图片不会删除。',
+                confirmLabel: '切换',
+              }).then((ok) => {
+                if (ok) clearR2.mutate()
+              })
             }}
           >
             <Trash2 size={13} className="text-red-400" /> 切换回本地

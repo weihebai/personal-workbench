@@ -4,6 +4,7 @@ import { Plus, BellRing, Pencil, Trash2, ShieldCheck, AlertTriangle, CircleCheck
 import { api, errMsg, type Reminder } from '@/lib/api'
 import { Button } from '@/components/ui/Button'
 import { Badge, Card, EmptyState, PageHeader, Skeleton } from '@/components/ui/Layout'
+import { confirmDelete } from '@/components/ui/Confirm'
 import { cn, fmtDate, dictOf, REMINDER_CATEGORY } from '@/lib/utils'
 import { ReminderFormDialog } from './ReminderFormDialog'
 
@@ -131,7 +132,13 @@ export default function RemindersPage() {
                     <Button variant="ghost" size="icon" aria-label={`${r.archived ? '恢复' : '归档'}${r.title}`} title={r.archived ? '恢复提醒' : '归档提醒'} disabled={archive.isPending} onClick={() => archive.mutate(r)}>
                       {r.archived ? <ArchiveRestore size={12} /> : <Archive size={12} />}
                     </Button>
-                    <Button variant="ghost" size="icon" onClick={() => confirm('删除该提醒？') && del.mutate(r.id)}>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={async () => {
+                        if (await confirmDelete('提醒')) del.mutate(r.id)
+                      }}
+                    >
                       <Trash2 size={12} className="text-red-400" />
                     </Button>
                   </div>

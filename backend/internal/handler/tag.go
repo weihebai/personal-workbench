@@ -60,7 +60,7 @@ func (h *Handler) Search(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{
 			"projects": []any{}, "tasks": []any{}, "ideas": []any{},
 			"contents":  []any{},
-			"reminders": []any{}, "clients": []any{},
+			"reminders": []any{}, "clients": []any{}, "payments": []any{},
 		})
 		return
 	}
@@ -85,9 +85,29 @@ func (h *Handler) Search(c *gin.Context) {
 	h.DB.Where("(title LIKE ? OR target LIKE ?) AND archived = ?", like, like, false).Limit(8).Find(&reminders)
 	var clients []model.Client
 	h.DB.Where("name LIKE ? OR contact LIKE ?", like, like).Limit(8).Find(&clients)
+	// 收款：按款项名称和备注匹配，补上项目名方便跳转
+	var payments []model.Payment
+	h.DB.Select("id, project_id, title, amount, status, note, updated_at").
+		Where("title LIKE ? OR note LIKE ?", like, like).
+		Order("updated_at DESC").Limit(6).Find(&payments)
+	if len(payments) > 0 {
+		ids := make([]uint, 0, len(payments))
+		for _, p := range payments {
+			ids = append(ids, p.ProjectID)
+		}
+		var ps []model.Project
+		h.DB.Select("id, name").Where("id IN ?", ids).Find(&ps)
+		nameByID := make(map[uint]string, len(ps))
+		for _, p := range ps {
+			nameByID[p.ID] = p.Name
+		}
+		for i := range payments {
+			payments[i].ProjectName = nameByID[payments[i].ProjectID]
+		}
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"projects": projects, "tasks": tasks, "ideas": ideas,
 		"contents":  contents,
-		"reminders": reminders, "clients": clients,
+		"reminders": reminders, "clients": clients, "payments": payments,
 	})
 }

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select, type Option } from '@/components/ui/Select'
 import { Badge, Card, EmptyState, PageHeader, Skeleton } from '@/components/ui/Layout'
+import { confirmDelete } from '@/components/ui/Confirm'
 import { cn, money, fmtDate, dictOf, PAYMENT_STATUS } from '@/lib/utils'
 import { PaymentFormDialog } from './PaymentFormDialog'
 
@@ -170,7 +171,9 @@ export default function PaymentsPage() {
                       <Button
                         variant="ghost"
                         size="icon"
-                        onClick={() => confirm('删除这笔收款？') && del.mutate(p.id)}
+                        onClick={async () => {
+                          if (await confirmDelete('收款')) del.mutate(p.id)
+                        }}
                       >
                         <Trash2 size={12} className="text-red-400" />
                       </Button>

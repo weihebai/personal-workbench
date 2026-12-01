@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, FileText, Link2, Plus, Search, ShieldAlert, StickyNote, Briefcase, Inbox } from 'lucide-react'
-import { api, errMsg, type Content, type ContentKind, type ContentStats } from '@/lib/api'
+import { api, type Content, type ContentKind, type ContentStats } from '@/lib/api'
 import { Button } from '@/components/ui/Button'
-import { Card, EmptyState, Skeleton } from '@/components/ui/Layout'
+import { Card, EmptyState, PageHeader, Skeleton } from '@/components/ui/Layout'
 import { cn, fmtDate } from '@/lib/utils'
 import { CONTENT_KIND, CONTENT_STATUS, shareState } from '@/lib/content'
 import { ContentEditorPane } from '@/components/content/ContentEditorPane'
@@ -86,28 +86,27 @@ export default function ContentsPage() {
       qc.invalidateQueries({ queryKey: ['contents-stats'] })
       navigate(`/contents/${c.id}`)
     },
-    onError: (e) => alert(errMsg(e)),
   })
 
   const total = data?.total ?? 0
   const selected = contentId > 0
 
   return (
-    <div>
-      <div className="mb-3 flex items-center gap-2">
-        <h1 className="text-base font-bold tracking-tight text-ink-900">内容库</h1>
-        <span className="text-[11px] text-ink-400">
-          共 {total} 条
-          {stats && stats.shared > 0 ? ` · ${stats.shared} 条已开启分享` : ''}
-        </span>
-        <Button size="sm" className="ml-auto" loading={create.isPending} onClick={() => create.mutate()}>
-          <Plus size={14} /> 新建
-        </Button>
-      </div>
+    // 内容库是工作区：桌面端撑满视口高度，左右两栏各自滚动，页面本身不再滚
+    <div className="flex flex-col lg:h-[calc(100dvh_-_6.5rem)]">
+      <PageHeader
+        title="内容库"
+        desc={`共 ${total} 条${stats && stats.shared > 0 ? ` · ${stats.shared} 条已开启分享` : ''}`}
+        actions={
+          <Button size="sm" loading={create.isPending} onClick={() => create.mutate()}>
+            <Plus size={14} /> 新建
+          </Button>
+        }
+      />
 
-      <div className="grid gap-3 lg:grid-cols-[280px_minmax(0,1fr)]">
+      <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[280px_minmax(0,1fr)]">
         {/* 左栏：筛选 + 紧凑列表 */}
-        <div className={cn('min-w-0', selected && 'hidden lg:block')}>
+        <div className={cn('min-h-0 min-w-0 flex-col', selected ? 'hidden lg:flex' : 'flex')}>
           <div className="mb-2 flex flex-wrap gap-1">
             {KIND_TABS.map((t) => {
               const n = t.key ? stats?.byKind[t.key] : stats?.total
@@ -153,7 +152,7 @@ export default function ContentsPage() {
             </select>
           </div>
 
-          <Card padding={false} className="overflow-hidden">
+          <Card padding={false} className="flex min-h-0 flex-1 flex-col overflow-hidden">
             {isLoading ? (
               <div className="space-y-1 p-2">
                 {[0, 1, 2, 3, 4].map((i) => (
@@ -167,7 +166,7 @@ export default function ContentsPage() {
                 desc={kind || status || q ? '换个筛选条件试试' : '点右上角「新建」开始写'}
               />
             ) : (
-              <ul className="max-h-[calc(100vh-260px)] overflow-y-auto">
+              <ul className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
                 {items.map((it) => {
                   const k = CONTENT_KIND[it.kind] ?? CONTENT_KIND.note
                   const share = shareState(it)
@@ -208,7 +207,7 @@ export default function ContentsPage() {
         </div>
 
         {/* 右栏：原地编辑 */}
-        <div className={cn('min-w-0', !selected && 'hidden lg:block')}>
+        <div className={cn('min-w-0 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain', !selected && 'hidden lg:block')}>
           <div className="mb-2 lg:hidden">
             <Button size="sm" variant="ghost" onClick={() => navigate('/contents')}>
               <ArrowLeft size={13} /> 返回列表

@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, Check, Copy, Link2, RefreshCw, Trash2 } from 'lucide-react'
 import { api, errMsg, type Content } from '@/lib/api'
 import { Button } from '@/components/ui/Button'
+import { confirmAction } from '@/components/ui/Confirm'
 import { Select } from '@/components/ui/Select'
 import { SHARE_EXPIRY_OPTIONS, expiryLabel, shareState, shareUrl } from '@/lib/content'
 
@@ -126,7 +127,11 @@ export function ShareControls({ content }: { content: Content }) {
               variant="ghost"
               loading={rotate.isPending}
               onClick={() => {
-                if (confirm('重新生成后，旧链接会立即失效，确定吗？')) act(() => rotate.mutate())
+                void confirmAction({ title: '重新生成分享链接', description: '旧链接会立即失效。', confirmLabel: '重新生成' }).then(
+    (ok) => {
+      if (ok) act(() => rotate.mutate())
+    },
+  )
               }}
             >
               <RefreshCw size={11} /> 重新生成
@@ -137,7 +142,11 @@ export function ShareControls({ content }: { content: Content }) {
               className="text-red-500 hover:bg-red-50 hover:text-red-600"
               loading={revoke.isPending}
               onClick={() => {
-                if (confirm('撤销后，已发出的链接会立即失效，确定吗？')) act(() => revoke.mutate())
+                void confirmAction({ title: '撤销分享链接', description: '已发出的链接会立即失效。', confirmLabel: '撤销' }).then(
+    (ok) => {
+      if (ok) act(() => revoke.mutate())
+    },
+  )
               }}
             >
               <Trash2 size={11} /> 撤销分享
@@ -163,7 +172,11 @@ export function ShareControls({ content }: { content: Content }) {
             className="text-red-500 hover:bg-red-50 hover:text-red-600"
             loading={revoke.isPending}
             onClick={() => {
-              if (confirm('撤销后，这条内容的分享状态会被清空，确定吗？')) act(() => revoke.mutate())
+              void confirmAction({ title: '停止分享', description: '这条内容的分享状态会被清空。', confirmLabel: '停止分享' }).then(
+    (ok) => {
+      if (ok) act(() => revoke.mutate())
+    },
+  )
             }}
           >
             <Trash2 size={11} /> 撤销分享

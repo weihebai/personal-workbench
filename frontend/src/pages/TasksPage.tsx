@@ -38,6 +38,7 @@ import { Input } from '@/components/ui/Input'
 import { Select, type Option } from '@/components/ui/Select'
 import { ContextMenu, useContextMenu, type MenuItem } from '@/components/ui/ContextMenu'
 import { Badge, Card, EmptyState, PageHeader, Skeleton } from '@/components/ui/Layout'
+import { confirmDelete } from '@/components/ui/Confirm'
 import {
   cn,
   fmtDateShort,
@@ -284,8 +285,8 @@ export default function TasksPage() {
         label: '删除任务',
         icon: <Trash2 size={12} />,
         danger: true,
-        onClick: () => {
-          if (confirm(`删除任务「${t.title}」？`)) del.mutate(t.id)
+        onClick: async () => {
+          if (await confirmDelete('任务', `「${t.title}」删除后不可恢复。`)) del.mutate(t.id)
         },
       },
     ]
@@ -387,11 +388,14 @@ export default function TasksPage() {
             className="h-8 pl-8 text-xs"
           />
         </div>
-        <Select value={priority} onChange={setPriority} options={PRIORITY_FILTER} size="sm" className="w-32" />
-        <Select value={bucket} onChange={setBucket} options={BUCKET_FILTER} size="sm" className="w-28" />
-        {scope === 'project' && (
-          <Select value={kind} onChange={setKind} options={KIND_FILTER} size="sm" className="w-28" />
-        )}
+        {/* 窄屏时三个筛选器平分一行，宽屏才用固定宽度 */}
+        <div className="grid w-full grid-flow-col auto-cols-fr gap-1.5 sm:flex sm:w-auto sm:items-center sm:gap-2">
+          <Select value={priority} onChange={setPriority} options={PRIORITY_FILTER} size="sm" className="sm:w-32" />
+          <Select value={bucket} onChange={setBucket} options={BUCKET_FILTER} size="sm" className="sm:w-28" />
+          {scope === 'project' && (
+            <Select value={kind} onChange={setKind} options={KIND_FILTER} size="sm" className="sm:w-28" />
+          )}
+        </div>
         <div className="ml-auto flex rounded-md border border-[var(--border)] bg-white p-0.5">
           <button
             onClick={() => setView('board')}
@@ -489,7 +493,9 @@ export default function TasksPage() {
                           variant="ghost"
                           size="icon"
                           title="删除任务"
-                          onClick={() => confirm(`删除任务「${t.title}」？`) && del.mutate(t.id)}
+                          onClick={async () => {
+                            if (await confirmDelete('任务', `「${t.title}」删除后不可恢复。`)) del.mutate(t.id)
+                          }}
                         >
                           <Trash2 size={12} className="text-red-400" />
                         </Button>
@@ -541,7 +547,9 @@ export default function TasksPage() {
                     }
                     onEdit={() => setEditing(t)}
                     onArchive={() => patch.mutate({ id: t.id, body: { status: 'archived' } })}
-                    onDelete={() => confirm(`删除任务「${t.title}」？`) && del.mutate(t.id)}
+                    onDelete={async () => {
+                      if (await confirmDelete('任务', `「${t.title}」删除后不可恢复。`)) del.mutate(t.id)
+                    }}
                     onContextMenu={(e) => openCtx(e, t)}
                     onAccept={() => patch.mutate({ id: t.id, body: { status: 'done' } })}
                     onReject={(reason) =>
@@ -692,7 +700,9 @@ export default function TasksPage() {
                         <Button
                           variant="ghost"
                           size="icon"
-                          onClick={() => confirm(`删除任务「${t.title}」？`) && del.mutate(t.id)}
+                          onClick={async () => {
+                            if (await confirmDelete('任务', `「${t.title}」删除后不可恢复。`)) del.mutate(t.id)
+                          }}
                         >
                           <Trash2 size={12} className="text-red-400" />
                         </Button>

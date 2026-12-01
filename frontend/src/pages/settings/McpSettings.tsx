@@ -4,6 +4,7 @@ import { Plug, Copy, Check, RefreshCw, Eye, EyeOff, Trash2 } from 'lucide-react'
 import { api } from '@/lib/api'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Layout'
+import { confirmAction } from '@/components/ui/Confirm'
 
 type McpSetting = { token: string; source: 'db' | 'env' | 'off' }
 
@@ -119,7 +120,13 @@ mcpServers JSON 配置（适用于 Cursor / ZCode 等客户端）：
             variant="ghost"
             loading={saveToken.isPending}
             onClick={() => {
-              if (confirm('清除令牌后所有已配置的 AI 客户端都会失去连接，确定清除？')) saveToken.mutate('')
+              void confirmAction({
+        title: '清除 MCP 令牌',
+        description: '清除后所有已配置的 AI 客户端都会失去连接。',
+        confirmLabel: '清除',
+      }).then((ok) => {
+        if (ok) saveToken.mutate('')
+      })
             }}
           >
             <Trash2 size={13} className="text-red-400" /> 清除

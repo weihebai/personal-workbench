@@ -15,16 +15,17 @@ it('关联文档保留详情链接、数量和新建行为', () => {
   expect(create).toHaveBeenCalledOnce()
 })
 
-it('直客与中介收款空态保留各自操作', () => {
-  const confirm = vi.fn(), manual = vi.fn(), add = vi.fn(), instant = vi.fn(), divide = vi.fn()
-  const { unmount } = render(<ConfirmPayEmptyState net={100} onConfirm={confirm} onManual={manual} />)
-  fireEvent.click(screen.getByRole('button', { name: /客户确认收货了/ }))
-  fireEvent.click(screen.getByRole('button', { name: /手动添加/ }))
-  expect(confirm).toHaveBeenCalledOnce(); expect(manual).toHaveBeenCalledOnce()
+it('直客与中介收款空态都只留一个录入入口', () => {
+  const confirmRecord = vi.fn()
+  const { unmount } = render(<ConfirmPayEmptyState net={100} onRecord={confirmRecord} />)
+  expect(screen.getAllByRole('button')).toHaveLength(1)
+  fireEvent.click(screen.getByRole('button', { name: /记录收款/ }))
+  expect(confirmRecord).toHaveBeenCalledOnce()
   unmount()
-  render(<BrokerEmptyState net={100} broker="渠道" onAdd={add} onInstant={instant} onDivide={divide} />)
-  fireEvent.click(screen.getByRole('button', { name: /记中介结款/ }))
-  fireEvent.click(screen.getByRole('button', { name: /钱已到账/ }))
-  fireEvent.click(screen.getByRole('button', { name: /手动添加多笔/ }))
-  expect(add).toHaveBeenCalledOnce(); expect(instant).toHaveBeenCalledOnce(); expect(divide).toHaveBeenCalledOnce()
+
+  const brokerRecord = vi.fn()
+  render(<BrokerEmptyState net={100} broker="渠道" onRecord={brokerRecord} />)
+  expect(screen.getAllByRole('button')).toHaveLength(1)
+  fireEvent.click(screen.getByRole('button', { name: /记录收款/ }))
+  expect(brokerRecord).toHaveBeenCalledOnce()
 })

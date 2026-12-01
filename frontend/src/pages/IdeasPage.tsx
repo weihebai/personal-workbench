@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Plus,
@@ -17,9 +17,10 @@ import {
   Clock,
   Inbox,
 } from 'lucide-react'
-import { api, errMsg, type Content, type Idea, type IdeaStats } from '@/lib/api'
+import { api, type Content, type Idea, type IdeaStats } from '@/lib/api'
 import { Button } from '@/components/ui/Button'
 import { Badge, Card, EmptyState, PageHeader, Skeleton } from '@/components/ui/Layout'
+import { confirmDelete } from '@/components/ui/Confirm'
 import { cn, fmtDate, dictOf, IDEA_STATUS, IDEA_SOURCE } from '@/lib/utils'
 import { IdeaFormDialog } from './IdeaFormDialog'
 
@@ -103,12 +104,23 @@ export default function IdeasPage() {
       qc.invalidateQueries({ queryKey: ['contents-stats'] })
       navigate(`/contents/${c.id}`)
     },
-    onError: (e) => alert(errMsg(e)),
   })
 
   const items = data?.items ?? []
   const total = data?.total ?? 0
   const counts = stats?.byStatus
+
+  // 从内容页点「来源灵感」跳回来时，直接打开那一条
+  const [searchParams, setSearchParams] = useSearchParams()
+  const openId = Number(searchParams.get('open') ?? 0)
+  useEffect(() => {
+    if (!openId) return
+    const target = data?.items?.find((it) => it.id === openId)
+    if (target) setEditing(target)
+    const next = new URLSearchParams(searchParams)
+    next.delete('open')
+    setSearchParams(next, { replace: true })
+  }, [openId, data])
 
   const activeCount = useMemo(
     () => (counts ? counts.inbox + counts.reading : 0),
@@ -234,7 +246,9 @@ export default function IdeasPage() {
                 key={it.id}
                 idea={it}
                 onEdit={() => setEditing(it)}
-                onDelete={() => confirm(`删除「${it.title}」？`) && del.mutate(it.id)}
+                onDelete={async () => {
+                  if (await confirmDelete('灵感', `「${it.title}」删除后不可恢复。`)) del.mutate(it.id)
+                }}
                 onStatus={(next) => setStatusMut.mutate({ id: it.id, next })}
                 onStar={(star) => toggleStar.mutate({ id: it.id, star })}
                 onConvert={() => convert.mutate(it.id)}
@@ -354,13 +368,23 @@ function IdeaCard({
         </div>
 
         <div className="flex items-center gap-1">
-          <button
-            onClick={onConvert}
-            title="整理成内容"
-            className="flex items-center gap-1 rounded border border-brand-200 bg-brand-50 px-1.5 py-0.5 text-[10px] font-medium text-brand-600 hover:bg-brand-100"
-          >
-            <FileOutput size={10} /> 整理成内容
-          </button>
+          {idea.contentId > 0 ? (
+            <Link
+              to={'/contents/' + idea.contentId}
+              title="打开已整理出的内容"
+              className="flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600 hover:bg-emerald-100"
+            >
+              <FileText size={10} /> 查看内容
+            </Link>
+          ) : (
+            <button
+              onClick={onConvert}
+              title="整理成内容"
+              className="flex items-center gap-1 rounded border border-brand-200 bg-brand-50 px-1.5 py-0.5 text-[10px] font-medium text-brand-600 hover:bg-brand-100"
+            >
+              <FileOutput size={10} /> 整理成内容
+            </button>
+          )}
           {idea.url && (
             <a
               href={idea.url}

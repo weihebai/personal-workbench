@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import { Loader2, PanelRight, Trash2 } from 'lucide-react'
 import {
   api,
@@ -14,6 +15,7 @@ import {
 } from '@/lib/api'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Layout'
+import { confirmDelete } from '@/components/ui/Confirm'
 import { Field, Input } from '@/components/ui/Input'
 import { Select, type Option } from '@/components/ui/Select'
 import { MarkdownEditor } from '@/components/content/MarkdownEditor'
@@ -184,7 +186,11 @@ export function ContentEditorPane({
   }, [])
 
   const remove = async () => {
-    if (!confirm(`删除「${content.title || '未命名内容'}」？附件和分享链接会一起失效。`)) return
+    const ok = await confirmDelete(
+      '内容',
+      `「${content.title || '未命名内容'}」的附件和分享链接会一起失效。`,
+    )
+    if (!ok) return
     try {
       await api.delete(`/contents/${content.id}`)
       qc.invalidateQueries({ queryKey: ['contents'] })
@@ -346,7 +352,18 @@ function MetaPanel({
         </Field>
         {content.sourceIdeaTitle && (
           <div className="rounded-md border border-[var(--border)] bg-ink-50/60 px-2 py-1.5 text-[11px] text-ink-400">
-            来源灵感：<span className="text-ink-600">{content.sourceIdeaTitle}</span>
+            来源灵感：
+            {content.sourceIdeaId ? (
+              <Link
+                to={'/ideas?open=' + content.sourceIdeaId}
+                className="text-brand-600 hover:underline"
+                title="回到这条灵感"
+              >
+                {content.sourceIdeaTitle}
+              </Link>
+            ) : (
+              <span className="text-ink-600">{content.sourceIdeaTitle}</span>
+            )}
           </div>
         )}
       </Card>

@@ -18,6 +18,8 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select, type Option } from '@/components/ui/Select'
 import { Badge, Card, EmptyState, PageHeader, Skeleton } from '@/components/ui/Layout'
+import { confirmDelete } from '@/components/ui/Confirm'
+import { CopyPathButton } from '@/components/ui/CopyPathButton'
 import { ContextMenu, useContextMenu, type MenuItem } from '@/components/ui/ContextMenu'
 import { cn, money, dictOf, PROJECT_KIND, PROJECT_STATUS, fmtDate } from '@/lib/utils'
 import { ProjectFormDialog } from './ProjectFormDialog'
@@ -101,8 +103,8 @@ export default function ProjectsPage() {
     },
   })
 
-  const removeProject = (p: Project) => {
-    if (confirm(`删除项目「${p.name}」？相关收款与提醒也会删除。`)) del.mutate(p.id)
+  const removeProject = async (p: Project) => {
+    if (await confirmDelete('项目', `「${p.name}」删除后，相关收款与提醒也会一起删除。`)) del.mutate(p.id)
   }
 
   const openCtx = (e: React.MouseEvent, p: Project) => {
@@ -337,7 +339,7 @@ export default function ProjectsPage() {
                 {/* 里程碑进度 — 点击直达详情页的项目进度区 */}
                 {p.milestoneTotal > 0 ? (
                   <Link
-                    to={`/projects/${p.id}#milestones`}
+                    to={`/projects/${p.id}/progress#milestones`}
                     onContextMenu={(e) => e.stopPropagation()}
                     title={`查看/维护进度：已完成 ${p.milestoneDone}/${p.milestoneTotal}${
                       p.nextMilestone ? `，下一个「${p.nextMilestone}」` : ''
@@ -382,7 +384,7 @@ export default function ProjectsPage() {
                   </Link>
                 ) : (
                   <Link
-                    to={`/projects/${p.id}#milestones`}
+                    to={`/projects/${p.id}/progress#milestones`}
                     onContextMenu={(e) => e.stopPropagation()}
                     className="flex items-center gap-1 border-t border-dashed border-[var(--border)] pt-1.5 text-[10px] text-ink-300 transition-colors hover:text-brand-600"
                   >
@@ -395,6 +397,7 @@ export default function ProjectsPage() {
                   {p.sourcePath && (
                     <span className="flex items-center gap-0.5" title={p.sourcePath}>
                       <FolderOpen size={11} /> 源码
+                      <CopyPathButton value={p.sourcePath} label="源码路径" />
                     </span>
                   )}
                   {p.onlineUrl && (

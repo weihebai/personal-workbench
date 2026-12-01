@@ -6,6 +6,7 @@ import { api, errMsg } from '@/lib/api'
 import { Button } from '@/components/ui/Button'
 import { Field, Input } from '@/components/ui/Input'
 import { Card } from '@/components/ui/Layout'
+import { confirmAction } from '@/components/ui/Confirm'
 
 type Msg = { type: 'ok' | 'err'; text: string }
 
@@ -228,7 +229,13 @@ export default function SmtpSettings() {
             variant="ghost"
             loading={clearSmtp.isPending}
             onClick={() => {
-              if (confirm('关闭邮件通知并清空 SMTP 配置？')) clearSmtp.mutate()
+              void confirmAction({
+      title: '关闭邮件通知',
+      description: 'SMTP 配置会被一起清空。',
+      confirmLabel: '关闭',
+    }).then((ok) => {
+      if (ok) clearSmtp.mutate()
+    })
             }}
           >
             <Trash2 size={13} className="text-red-400" /> 清除配置

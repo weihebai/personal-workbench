@@ -1,12 +1,7 @@
-import { NavLink, Outlet } from 'react-router-dom'
-import { cn } from '@/lib/utils'
+import { Outlet } from 'react-router-dom'
+import { TabBar, type TabItem } from './ui/TabBar'
 
-export interface SectionTab {
-  to: string
-  label: string
-  /** 父级页签：路径完全相等才算选中，避免 /projects 抢走 /projects/1 */
-  exact?: boolean
-}
+export type SectionTab = TabItem
 
 /**
  * 侧栏一级入口下的页签壳。
@@ -16,23 +11,7 @@ export interface SectionTab {
 export function SectionTabs({ tabs }: { tabs: SectionTab[] }) {
   return (
     <div>
-      <nav className="mb-3 flex gap-0.5 overflow-x-auto rounded-lg border border-[var(--border)] bg-white p-0.5">
-        {tabs.map((t) => (
-          <NavLink
-            key={t.to}
-            to={t.to}
-            end={t.exact}
-            className={({ isActive }) =>
-              cn(
-                'h-7 whitespace-nowrap rounded px-2.5 text-[11px] font-medium leading-7 transition-colors',
-                isActive ? 'bg-ink-100 text-ink-900' : 'text-ink-400 hover:text-ink-700',
-              )
-            }
-          >
-            {t.label}
-          </NavLink>
-        ))}
-      </nav>
+      <TabBar tabs={tabs} />
       <Outlet />
     </div>
   )

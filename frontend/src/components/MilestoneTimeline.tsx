@@ -10,6 +10,7 @@ import {
   RotateCcw,
   XCircle,
 } from 'lucide-react'
+import { confirmDelete } from '@/components/ui/Confirm'
 import { api, type Milestone } from '@/lib/api'
 import { Badge } from '@/components/ui/Layout'
 import { cn, dictOf, fmtDate, MILESTONE_STATUS } from '@/lib/utils'
@@ -165,8 +166,8 @@ export function MilestoneTimeline({
                         <Pencil size={12} />
                       </button>
                       <button
-                        onClick={() => {
-                          if (confirm(`删除节点「${m.title}」？`)) del.mutate(m.id)
+                        onClick={async () => {
+                          if (await confirmDelete('节点', `「${m.title}」删除后不可恢复。`)) del.mutate(m.id)
                         }}
                         title="删除"
                         className="rounded p-1 text-ink-400 hover:bg-red-50 hover:text-red-600"

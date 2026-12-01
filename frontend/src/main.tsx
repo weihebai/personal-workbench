@@ -1,7 +1,7 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import './index.css'
 
 import AppShell from './components/AppShell'
@@ -10,6 +10,11 @@ import LoginPage from './pages/LoginPage'
 import DashboardPage from './pages/DashboardPage'
 import ProjectsPage from './pages/ProjectsPage'
 import ProjectDetailPage from './pages/ProjectDetailPage'
+import OverviewTab from './pages/project-detail/OverviewTab'
+import TasksTab from './pages/project-detail/TasksTab'
+import FinanceTab from './pages/project-detail/FinanceTab'
+import ProgressTab from './pages/project-detail/ProgressTab'
+import DocsTab from './pages/project-detail/DocsTab'
 import TasksPage from './pages/TasksPage'
 import ReviewPage from './pages/ReviewPage'
 import TicketsPage from './pages/TicketsPage'
@@ -23,9 +28,17 @@ import SettingsPage from './pages/SettingsPage'
 import PublicSharePage from './pages/PublicSharePage'
 import PublicFeedbackPage from './pages/PublicFeedbackPage'
 import PublicTicketPage from './pages/PublicTicketPage'
-import { getToken } from './lib/api'
+import { getToken, errMsg } from './lib/api'
+import { Toaster, toast } from './components/ui/Toast'
 
 const queryClient = new QueryClient({
+  // 多数表单自己做了内联错误提示，这里只兜没有 onError 的请求，避免同一错误弹两次
+  mutationCache: new MutationCache({
+    onError: (error, _variables, _context, mutation) => {
+      if (mutation.options.onError) return
+      toast.error(errMsg(error))
+    },
+  }),
   defaultOptions: {
     queries: { refetchOnWindowFocus: false, retry: 1, staleTime: 10_000 },
   },
@@ -61,7 +74,13 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
             </Route>
             <Route element={<SectionTabs tabs={[{ to: '/projects', label: '项目', exact: true }, { to: '/tickets', label: '工单' }]} />}>
               <Route path="/projects" element={<ProjectsPage />} />
-              <Route path="/projects/:id" element={<ProjectDetailPage />} />
+              <Route path="/projects/:id" element={<ProjectDetailPage />}>
+                <Route index element={<OverviewTab />} />
+                <Route path="tasks" element={<TasksTab />} />
+                <Route path="finance" element={<FinanceTab />} />
+                <Route path="progress" element={<ProgressTab />} />
+                <Route path="docs" element={<DocsTab />} />
+              </Route>
               <Route path="/tickets" element={<TicketsPage />} />
             </Route>
             <Route path="/tasks" element={<TasksPage />} />
@@ -82,6 +101,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        <Toaster />
       </BrowserRouter>
     </QueryClientProvider>
   </React.StrictMode>,

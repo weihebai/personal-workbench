@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button'
 import { Badge, Card, Dialog, EmptyState, PageHeader, Skeleton } from '@/components/ui/Layout'
 import { Field, Input, Textarea } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
+import { confirmAction } from '@/components/ui/Confirm'
 
 const SESSION_TEXT = { disconnected: '未登录', connected: '已登录', expired: '登录已失效' }
 
@@ -135,7 +136,15 @@ export default function WechatFilingPage() {
                 {m.provider === 'wechat' ? <Button size="sm" variant="outline" disabled={startLogin.isPending} onClick={() => startLogin.mutate(m)}><QrCode size={14} />{m.sessionState === 'connected' ? '重新扫码' : '扫码登录'}</Button> : <Button size="sm" variant="outline" onClick={() => { setSessionMonitor(m); setCookie(''); setSessionError('') }}>{m.sessionState === 'connected' ? '更新会话' : '导入登录会话'}</Button>}
                 <Button size="sm" variant="outline" loading={check.isPending && check.variables === m.id} disabled={m.sessionState !== 'connected' || check.isPending} onClick={() => check.mutate(m.id)}><RefreshCw size={14} />立即检查</Button>
                 <Button size="sm" variant="ghost" disabled={toggle.isPending} onClick={() => toggle.mutate(m)}>{m.enabled ? '暂停' : '启用'}</Button>
-                <Button size="icon" variant="ghost" aria-label={`移除${m.name}`} disabled={remove.isPending} onClick={() => { if (window.confirm(`移除“${m.name}”的备案监控及登录凭据？`)) remove.mutate(m.id) }}><Trash2 size={14} /></Button>
+                <Button size="icon" variant="ghost" aria-label={`移除${m.name}`} disabled={remove.isPending} onClick={() => {
+              void confirmAction({
+                title: '移除备案监控',
+                description: `「${m.name}」的监控配置和登录凭据会一起删除。`,
+                confirmLabel: '移除',
+              }).then((ok) => {
+                if (ok) remove.mutate(m.id)
+              })
+            }}><Trash2 size={14} /></Button>
               </div>
             </Card>
           ))}

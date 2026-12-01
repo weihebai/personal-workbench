@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { Field, Input, Textarea } from '@/components/ui/Input'
 import { Select, type Option } from '@/components/ui/Select'
 import { Badge, Card, Dialog, EmptyState, PageHeader, Skeleton } from '@/components/ui/Layout'
+import { confirmDelete } from '@/components/ui/Confirm'
 
 import { CLIENT_SOURCES } from '@/lib/utils'
 
@@ -83,7 +84,13 @@ export default function ClientsPage() {
                   <Button variant="ghost" size="icon" onClick={() => setEditing(c)}>
                     <Pencil size={12} />
                   </Button>
-                  <Button variant="ghost" size="icon" onClick={() => confirm('删除该客户？') && del.mutate(c.id)}>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={async () => {
+                      if (await confirmDelete('客户')) del.mutate(c.id)
+                    }}
+                  >
                     <Trash2 size={12} className="text-red-400" />
                   </Button>
                 </div>

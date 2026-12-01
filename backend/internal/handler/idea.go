@@ -115,11 +115,26 @@ func (h *Handler) decorateIdeas(items []model.Idea) {
 			nameMap[p.ID] = p.Name
 		}
 	}
+	// 已经整理出的内容：同一个灵感只会生成一条，用它在卡片上给出反向入口
+	ideaIDs := make([]uint, 0, len(items))
+	for _, it := range items {
+		ideaIDs = append(ideaIDs, it.ID)
+	}
+	contentMap := map[uint]uint{}
+	var produced []model.Content
+	h.DB.Select("id, source_idea_id").Where("source_idea_id IN ?", ideaIDs).Find(&produced)
+	for _, c := range produced {
+		if c.SourceIdeaID != nil {
+			contentMap[*c.SourceIdeaID] = c.ID
+		}
+	}
+
 	for i := range items {
 		it := &items[i]
 		if it.ProjectID != nil {
 			it.ProjectName = nameMap[*it.ProjectID]
 		}
+		it.ContentID = contentMap[it.ID]
 		it.TagList = splitTags(it.Tags)
 		// 中文约 350 字/分钟
 		n := utf8.RuneCountInString(it.Content)

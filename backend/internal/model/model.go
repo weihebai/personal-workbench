@@ -327,6 +327,8 @@ type Idea struct {
 	ProjectName string   `gorm:"-" json:"projectName"`
 	TagList     []string `gorm:"-" json:"tagList"`
 	ReadingMins int      `gorm:"-" json:"readingMins"` // 按正文字数估算阅读时间
+	// 已经整理出的内容 id，0 表示还没整理。同一个灵感只会生成一条内容
+	ContentID uint `gorm:"-" json:"contentId"`
 }
 
 // 内容库：Markdown 笔记、文章、客户素材，可生成公开只读分享链接。

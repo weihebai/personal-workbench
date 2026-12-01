@@ -326,6 +326,8 @@ export interface Idea {
   projectName?: string
   tagList: string[]
   readingMins: number
+  /** 已经整理出的内容 id，0 表示还没有 */
+  contentId: number
   createdAt: string
   updatedAt: string
 }

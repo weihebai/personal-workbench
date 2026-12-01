@@ -79,6 +79,7 @@ export default function DashboardPage() {
       {/* 财务卡片 */}
       <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         <StatCard
+          to="/payments"
           icon={<Wallet size={14} />}
           label="累计已收"
           value={money(f.received)}
@@ -90,6 +91,7 @@ export default function DashboardPage() {
           }
         />
         <StatCard
+          to="/payments"
           icon={<CircleDollarSign size={14} />}
           label="待收金额"
           value={money(f.unreceived)}
@@ -103,6 +105,7 @@ export default function DashboardPage() {
           }
         />
         <StatCard
+          to="/payments"
           icon={<TrendingUp size={14} />}
           label="预估利润"
           value={money(f.profit)}
@@ -111,6 +114,7 @@ export default function DashboardPage() {
           hint={`净合同额 ${money(f.netQuote, false)} − 成本 ${money(f.cost, false)}`}
         />
         <StatCard
+          to="/projects"
           icon={<FolderKanban size={14} />}
           label="进行中项目"
           value={String(c.activeProjects)}
@@ -424,22 +428,43 @@ function StatCard({
   value,
   hint,
   tone,
+  to,
 }: {
   icon: React.ReactNode
   label: string
   value: string
   hint?: string
   tone: keyof typeof tones
+  /** 给了地址就整块可点，跳到对应的明细页 */
+  to?: string
 }) {
-  return (
-    <Card className="card-accent flex flex-col gap-0.5">
+  const body = (
+    <>
       <div className="flex items-center gap-1.5">
         <span className={cn('flex h-5 w-5 items-center justify-center rounded-md', tones[tone])}>{icon}</span>
         <span className="text-[11px] font-medium text-ink-400">{label}</span>
+        {to && (
+          <ArrowRight
+            size={11}
+            className="ml-auto text-ink-200 transition-colors group-hover:text-brand-500"
+            aria-hidden
+          />
+        )}
       </div>
       <p className="tabular text-[18px] font-bold leading-tight tracking-tight text-ink-900">{value}</p>
       {hint && <p className="truncate text-[10px] text-ink-400">{hint}</p>}
-    </Card>
+    </>
+  )
+
+  if (!to) return <Card className="card-accent flex flex-col gap-0.5">{body}</Card>
+
+  return (
+    <Link
+      to={to}
+      className="card card-accent group flex flex-col gap-0.5 transition-colors hover:border-brand-300 hover:bg-brand-50/40"
+    >
+      {body}
+    </Link>
   )
 }
 

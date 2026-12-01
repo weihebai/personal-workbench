@@ -16,8 +16,9 @@ import {
   Eye,
   EyeOff,
 } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { cn, money } from '@/lib/utils'
 import { BrandMark } from '@/components/BrandMark'
+import { ConfirmHost } from '@/components/ui/Confirm'
 import { useEscClose } from '@/lib/useEscClose'
 import { api, getToken, setToken, type DashboardData } from '@/lib/api'
 import { useQuery } from '@tanstack/react-query'
@@ -242,9 +243,9 @@ export default function AppShell() {
                 <X size={18} />
               </button>
             </div>
-            {[...nav, { to: '/settings', label: '设置', icon: Settings }].map((item) => {
+            {[...nav, { to: '/settings', label: '设置', icon: Settings, match: ['/settings'] }].map((item) => {
               const Icon = item.icon
-              const active = location.pathname === item.to
+              const active = within(location.pathname, item)
               return (
                 <Link
                   key={item.to}
@@ -271,6 +272,7 @@ export default function AppShell() {
       )}
 
       {searchOpen && <SearchOverlay onClose={() => setSearchOpen(false)} />}
+      <ConfirmHost />
       <GlobalHotkeys onSearch={() => setSearchOpen(true)} onToggleMask={() => setMasked((v) => !v)} />
     </div>
   )
@@ -346,6 +348,17 @@ function SearchOverlay({ onClose }: { onClose: () => void }) {
         title: '内容',
         hits: (res.contents ?? []).map(
           (c: any): SearchHit => ({ key: `ct${c.id}`, label: c.title, sub: c.tags, to: `/contents/${c.id}` }),
+        ),
+      },
+      {
+        title: '收款',
+        hits: (res.payments ?? []).map(
+          (p: any): SearchHit => ({
+            key: `pay${p.id}`,
+            label: p.title || '未命名款项',
+            sub: p.projectName ? p.projectName + ' · ' + money(p.amount) : money(p.amount),
+            to: '/projects/' + p.projectId + '/finance',
+          }),
         ),
       },
       {

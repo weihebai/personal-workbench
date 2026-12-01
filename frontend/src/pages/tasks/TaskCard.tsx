@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useDraggable } from '@dnd-kit/core'
-import { Archive, Bell, ClipboardCheck, Clock, FileText, Flame, FolderKanban, GripVertical, Pencil, Trash2, User } from 'lucide-react'
+import { Archive, Bell, ClipboardCheck, Clock, FileText, Flame, FolderKanban, GripVertical, MoreHorizontal, Pencil, Trash2, User } from 'lucide-react'
 import { type Task } from '@/lib/api'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Layout'
@@ -121,7 +121,8 @@ export function TaskCard({
         >
           <GripVertical size={12} />
         </button>
-        <div className="flex shrink-0 opacity-0 transition-opacity group-hover:opacity-100">
+        {/* 触屏没有 hover，操作按钮在小屏常驻，宽屏才收起等悬停 */}
+        <div className="flex shrink-0 transition-opacity lg:opacity-0 lg:group-hover:opacity-100">
           {done && onArchive && (
             <Button variant="ghost" size="icon" className="h-6 w-6" title="归档任务" onClick={onArchive}>
               <Archive size={11} />
@@ -133,6 +134,22 @@ export function TaskCard({
           <Button variant="ghost" size="icon" className="h-6 w-6" onClick={onDelete}>
             <Trash2 size={11} className="text-red-400" />
           </Button>
+          {!overlay && onContextMenu && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-6 w-6"
+              title="更多操作"
+              aria-label="更多操作"
+              onClick={(e) => {
+                // 触屏上的右键替代：在按钮位置弹出同一份菜单
+                e.stopPropagation()
+                onContextMenu(e)
+              }}
+            >
+              <MoreHorizontal size={11} />
+            </Button>
+          )}
         </div>
       </div>
 
