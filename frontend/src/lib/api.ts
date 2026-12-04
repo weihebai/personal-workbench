@@ -340,7 +340,8 @@ export interface IdeaStats {
 
 /* ---------- 内容库 ---------- */
 
-export type ContentKind = 'pitfall' | 'article' | 'client' | 'note'
+/** 内容类型：内置四类之外还允许自定义，所以放宽成字符串 */
+export type ContentKind = string
 export type ContentStatus = 'draft' | 'ready' | 'published' | 'archived'
 
 export interface Content {

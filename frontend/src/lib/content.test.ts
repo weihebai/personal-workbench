@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
-  CONTENT_KIND,
+  DEFAULT_CONTENT_KINDS,
+  KIND_PALETTE,
+  findKind,
+  kindPalette,
   CONTENT_STATUS,
   SHARE_EXPIRY_OPTIONS,
   expiryLabel,
@@ -9,16 +12,20 @@ import {
 } from './content'
 
 describe('内容字典', () => {
-  it('四种类型文案齐全', () => {
-    expect(Object.keys(CONTENT_KIND)).toEqual(['pitfall', 'article', 'client', 'note'])
-    expect(CONTENT_KIND.pitfall.label).toBe('经验避坑')
-    expect(CONTENT_KIND.article.label).toBe('文章草稿')
-    expect(CONTENT_KIND.client.label).toBe('客户素材')
-    expect(CONTENT_KIND.note.label).toBe('笔记')
-    for (const v of Object.values(CONTENT_KIND)) {
-      expect(v.soft).toBeTruthy()
-      expect(v.color).toBeTruthy()
+  it('默认四类兜底齐全，颜色都能映射到具体类名', () => {
+    expect(DEFAULT_CONTENT_KINDS.map((k) => k.key)).toEqual(['pitfall', 'article', 'client', 'note'])
+    expect(DEFAULT_CONTENT_KINDS.map((k) => k.label)).toEqual(['经验避坑', '文章草稿', '客户素材', '笔记'])
+    for (const k of DEFAULT_CONTENT_KINDS) {
+      expect(k.builtin).toBe(true)
+      expect(KIND_PALETTE[k.color]).toBeTruthy()
+      expect(kindPalette(k.color).soft).toBeTruthy()
     }
+  })
+
+  it('未知类型按兜底渲染，不抛错', () => {
+    const unknown = findKind(DEFAULT_CONTENT_KINDS, 'custom-key')
+    expect(unknown.label).toBe('custom-key')
+    expect(kindPalette(unknown.color).color).toBeTruthy()
   })
 
   it('四种状态文案齐全', () => {

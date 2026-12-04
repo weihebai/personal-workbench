@@ -30,7 +30,36 @@ func Open(path string) (*gorm.DB, error) {
 	if err := dropLegacyAttachmentHashUnique(db); err != nil {
 		return nil, fmt.Errorf("drop legacy unique index: %w", err)
 	}
+	if err := SeedContentKinds(db); err != nil {
+		return nil, fmt.Errorf("seed content kinds: %w", err)
+	}
 	return db, nil
+}
+
+// 内容库内置四类。老数据里的 contents.kind 就是这些 key，播种只补缺失项，
+// 用户改过的名称和颜色不会被覆盖。
+var builtinContentKinds = []model.ContentKind{
+	{Key: "pitfall", Label: "经验避坑", Color: "rose", Sort: 10, Builtin: true},
+	{Key: "article", Label: "文章草稿", Color: "sky", Sort: 20, Builtin: true},
+	{Key: "client", Label: "客户素材", Color: "brand", Sort: 30, Builtin: true},
+	{Key: "note", Label: "笔记", Color: "violet", Sort: 40, Builtin: true},
+}
+
+func SeedContentKinds(db *gorm.DB) error {
+	for i := range builtinContentKinds {
+		k := &builtinContentKinds[i]
+		var count int64
+		if err := db.Model(&model.ContentKind{}).Where("key = ?", k.Key).Count(&count).Error; err != nil {
+			return err
+		}
+		if count > 0 {
+			continue
+		}
+		if err := db.Create(k).Error; err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // 早期版本在 attachments.hash 上建了唯一索引，导致同一张图无法挂到两个任务：

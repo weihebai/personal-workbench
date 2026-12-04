@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 import {
   Bold,
   Code2,
+  Columns2,
   Eye,
   Heading2,
   ImagePlus,
@@ -38,15 +39,15 @@ export type UploadedImage = {
 }
 
 const editorTheme = EditorView.theme({
-  '&': { backgroundColor: '#ffffff', fontSize: '13px' },
+  '&': { backgroundColor: '#ffffff', fontSize: '14px' },
   '&.cm-focused': { outline: 'none' },
   '.cm-scroller': {
     fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-    lineHeight: '1.6',
+    lineHeight: '1.85',
     minHeight: '360px',
   },
-  '.cm-content': { padding: '12px 0', caretColor: '#111827' },
-  '.cm-line': { padding: '0 12px' },
+  '.cm-content': { padding: '20px 0', caretColor: '#111827' },
+  '.cm-line': { padding: '0 28px' },
   '.cm-placeholder': { color: '#d1d5db' },
   '.cm-gutters': { display: 'none' },
 })
@@ -85,9 +86,15 @@ export const MarkdownEditor = forwardRef<
   const onUploadImageRef = useRef(onUploadImage)
   onUploadImageRef.current = onUploadImage
   const uploadImagesRef = useRef<(files: File[]) => void>(() => {})
-  const [mobileTab, setMobileTab] = useState<'edit' | 'preview'>('edit')
+  // 编辑 / 并排 / 预览三态，桌面端可切，移动端只用编辑和预览
+  const [view, setView] = useState<EditorViewMode>(() => readViewMode())
   const [uploading, setUploading] = useState(false)
   const [err, setErr] = useState('')
+
+  // 记住上次的视图选择，下次打开同一条或别的笔记都沿用
+  useEffect(() => {
+    writeViewMode(view)
+  }, [view])
 
   const insert = (text: string, block: boolean) => {
     const view = viewRef.current
@@ -232,11 +239,12 @@ export const MarkdownEditor = forwardRef<
     view.dispatch({ changes: { from: 0, to: current.length, insert: value } })
   }, [value])
 
+  // 切回编辑时让 CodeMirror 重新测量，否则宽度按隐藏时的 0 计算
   useEffect(() => {
-    if (mobileTab === 'edit') {
+    if (view !== 'preview') {
       requestAnimationFrame(() => viewRef.current?.requestMeasure())
     }
-  }, [mobileTab])
+  }, [view])
 
   const tools: { key: Tool; icon: typeof Bold; label: string }[] = [
     { key: 'bold', icon: Bold, label: '加粗' },
@@ -247,8 +255,8 @@ export const MarkdownEditor = forwardRef<
   ]
 
   return (
-    <div className={cn('overflow-hidden rounded-lg border border-[var(--border)] bg-white', className)}>
-      <div className="flex items-center gap-0.5 border-b border-[var(--border)] bg-ink-50/60 px-1.5 py-1">
+    <div className={cn('flex flex-col overflow-hidden rounded-lg border border-[var(--border)] bg-white', className)}>
+      <div className="flex shrink-0 items-center gap-0.5 border-b border-[var(--border)] bg-ink-50/40 px-2 py-1.5">
         {tools.map((t) => {
           const Icon = t.icon
           return (
@@ -284,27 +292,27 @@ export const MarkdownEditor = forwardRef<
           {uploading ? <Loader2 size={14} className="animate-spin" /> : <ImagePlus size={14} />}
         </button>
 
+        {/* 桌面端三态切换：只看编辑 / 并排 / 只看预览 */}
+        <div className="ml-auto hidden items-center gap-0.5 rounded-md bg-ink-100/70 p-0.5 lg:flex">
+          <ViewButton active={view === 'edit'} onClick={() => setView('edit')} icon={<Pencil size={11} />}>
+            编辑
+          </ViewButton>
+          <ViewButton active={view === 'split'} onClick={() => setView('split')} icon={<Columns2 size={11} />}>
+            并排
+          </ViewButton>
+          <ViewButton active={view === 'preview'} onClick={() => setView('preview')} icon={<Eye size={11} />}>
+            预览
+          </ViewButton>
+        </div>
+
+        {/* 移动端没有并排空间，只有编辑和预览两态 */}
         <div className="ml-auto flex items-center gap-0.5 lg:hidden">
-          <button
-            type="button"
-            onClick={() => setMobileTab('edit')}
-            className={cn(
-              'flex h-7 items-center gap-1 rounded px-2 text-[11px] font-medium',
-              mobileTab === 'edit' ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-400',
-            )}
-          >
-            <Pencil size={11} /> 编辑
-          </button>
-          <button
-            type="button"
-            onClick={() => setMobileTab('preview')}
-            className={cn(
-              'flex h-7 items-center gap-1 rounded px-2 text-[11px] font-medium',
-              mobileTab === 'preview' ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-400',
-            )}
-          >
-            <Eye size={11} /> 预览
-          </button>
+          <ViewButton active={view !== 'preview'} onClick={() => setView('edit')} icon={<Pencil size={11} />}>
+            编辑
+          </ViewButton>
+          <ViewButton active={view === 'preview'} onClick={() => setView('preview')} icon={<Eye size={11} />}>
+            预览
+          </ViewButton>
         </div>
       </div>
 
@@ -325,19 +333,21 @@ export const MarkdownEditor = forwardRef<
         <p className="border-b border-red-100 bg-red-50 px-2.5 py-1 text-[11px] text-red-600">{err}</p>
       )}
 
-      <div className="grid lg:grid-cols-2">
+      <div className={cn('grid min-h-0 lg:flex-1', view === 'split' && 'lg:grid-cols-2')}>
         <div
           className={cn(
-            'content-editor min-w-0',
-            mobileTab === 'preview' && 'hidden lg:block',
+            'content-editor min-w-0 lg:min-h-0 lg:overflow-hidden',
+            view === 'preview' && 'hidden',
           )}
         >
-          <div ref={hostRef} />
+          <div ref={hostRef} className="lg:h-full" />
         </div>
         <div
           className={cn(
-            'min-h-[360px] overflow-y-auto border-t border-[var(--border)] p-3 lg:min-h-[520px] lg:border-l lg:border-t-0',
-            mobileTab === 'edit' && 'hidden lg:block',
+            'min-h-[360px] overflow-y-auto border-t border-[var(--border)] p-7 lg:min-h-0 lg:border-t-0',
+            view === 'split' && 'lg:border-l',
+            view === 'edit' && 'hidden',
+            view === 'split' && 'hidden lg:block',
           )}
         >
           {value.trim() ? (
@@ -350,3 +360,52 @@ export const MarkdownEditor = forwardRef<
     </div>
   )
 })
+
+type EditorViewMode = 'edit' | 'split' | 'preview'
+
+const VIEW_KEY = 'wb_md_view'
+
+function readViewMode(): EditorViewMode {
+  try {
+    const saved = localStorage.getItem(VIEW_KEY)
+    if (saved === 'edit' || saved === 'split' || saved === 'preview') return saved
+  } catch {
+    // 隐私模式下 localStorage 不可用，走默认值
+  }
+  return 'split'
+}
+
+function writeViewMode(mode: EditorViewMode) {
+  try {
+    localStorage.setItem(VIEW_KEY, mode)
+  } catch {
+    // 存不下不影响当前会话
+  }
+}
+
+function ViewButton({
+  active,
+  onClick,
+  icon,
+  children,
+}: {
+  active: boolean
+  onClick: () => void
+  icon: React.ReactNode
+  children: React.ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={cn(
+        'flex h-6 items-center gap-1 rounded px-2 text-[11px] font-medium transition-colors',
+        active ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-400 hover:text-ink-600',
+      )}
+    >
+      {icon}
+      {children}
+    </button>
+  )
+}

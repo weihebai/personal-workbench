@@ -26,6 +26,7 @@ describe('Settings 独立区域回归', () => {
         '/settings/smtp': { configured: false, enabled: true, host: 'smtp.example.com', port: 587, username: 'user', from: 'from@example.com', to: 'to@example.com', ssl: false, passwordSaved: false },
         '/settings/mcp': { token: '123456789012345678901234', source: 'db' },
         '/settings': { paymentCreditDays: '7' },
+        '/content-kinds': { items: [] },
       }
       if (!(url in data)) throw new Error('unexpected GET ' + url)
       return { data: data[url] } as never
@@ -38,7 +39,7 @@ describe('Settings 独立区域回归', () => {
     const { invalidate } = renderPage()
     await waitFor(() => expect(screen.getByDisplayValue('account')).toBeInTheDocument())
     expect(vi.mocked(api.get).mock.calls.map(([url]) => url).sort()).toEqual([
-      '/auth/me', '/settings', '/settings/mcp', '/settings/r2', '/settings/smtp',
+      '/auth/me', '/content-kinds', '/settings', '/settings/mcp', '/settings/r2', '/settings/smtp',
     ])
     await userEvent.click(screen.getByRole('button', { name: '保存并启用' }))
     await waitFor(() => expect(api.put).toHaveBeenCalledWith('/settings/r2', {

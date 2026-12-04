@@ -28,6 +28,18 @@ import SettingsPage from './pages/SettingsPage'
 import PublicSharePage from './pages/PublicSharePage'
 import PublicFeedbackPage from './pages/PublicFeedbackPage'
 import PublicTicketPage from './pages/PublicTicketPage'
+import {
+  LayoutDashboard,
+  CalendarCheck,
+  FolderKanban,
+  Ticket,
+  Wallet,
+  Users,
+  BellRing,
+  ShieldCheck,
+  Lightbulb,
+  LibraryBig,
+} from 'lucide-react'
 import { getToken, errMsg } from './lib/api'
 import { Toaster, toast } from './components/ui/Toast'
 
@@ -68,11 +80,11 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
             }
           >
             {/* 侧栏一级入口下的分组：路由地址保持原样，只在上方多一行页签 */}
-            <Route element={<SectionTabs tabs={[{ to: '/', label: '总览', exact: true }, { to: '/review', label: '每周回顾' }]} />}>
+            <Route element={<SectionTabs tabs={[{ to: '/', label: '总览', exact: true, icon: LayoutDashboard }, { to: '/review', label: '每周回顾', icon: CalendarCheck }]} />}>
               <Route path="/" element={<DashboardPage />} />
               <Route path="/review" element={<ReviewPage />} />
             </Route>
-            <Route element={<SectionTabs tabs={[{ to: '/projects', label: '项目', exact: true }, { to: '/tickets', label: '工单' }]} />}>
+            <Route element={<SectionTabs tabs={[{ to: '/projects', label: '项目', icon: FolderKanban }, { to: '/tickets', label: '工单', icon: Ticket }]} />}>
               <Route path="/projects" element={<ProjectsPage />} />
               <Route path="/projects/:id" element={<ProjectDetailPage />}>
                 <Route index element={<OverviewTab />} />
@@ -84,15 +96,15 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
               <Route path="/tickets" element={<TicketsPage />} />
             </Route>
             <Route path="/tasks" element={<TasksPage />} />
-            <Route element={<SectionTabs tabs={[{ to: '/payments', label: '收款' }, { to: '/clients', label: '客户' }]} />}>
+            <Route element={<SectionTabs tabs={[{ to: '/payments', label: '收款', icon: Wallet }, { to: '/clients', label: '客户', icon: Users }]} />}>
               <Route path="/payments" element={<PaymentsPage />} />
               <Route path="/clients" element={<ClientsPage />} />
             </Route>
-            <Route element={<SectionTabs tabs={[{ to: '/reminders', label: '到期提醒' }, { to: '/wechat-filing', label: '备案监控' }]} />}>
+            <Route element={<SectionTabs tabs={[{ to: '/reminders', label: '到期提醒', icon: BellRing }, { to: '/wechat-filing', label: '备案监控', icon: ShieldCheck }]} />}>
               <Route path="/reminders" element={<RemindersPage />} />
               <Route path="/wechat-filing" element={<WechatFilingPage />} />
             </Route>
-            <Route element={<SectionTabs tabs={[{ to: '/ideas', label: '灵感记录' }, { to: '/contents', label: '内容库', exact: true }]} />}>
+            <Route element={<SectionTabs tabs={[{ to: '/ideas', label: '灵感记录', icon: Lightbulb }, { to: '/contents', label: '内容库', icon: LibraryBig }]} />}>
               <Route path="/ideas" element={<IdeasPage />} />
               <Route path="/contents" element={<ContentsPage />} />
               <Route path="/contents/:id" element={<ContentsPage />} />

@@ -6,6 +6,7 @@ import SmtpSettings from './settings/SmtpSettings'
 import PaymentSettings from './settings/PaymentSettings'
 import McpSettings from './settings/McpSettings'
 import BackupSettings from './settings/BackupSettings'
+import ContentKindsSettings from './settings/ContentKindsSettings'
 
 export default function SettingsPage() {
   return (
@@ -49,6 +50,8 @@ export default function SettingsPage() {
         </div>
 
         <McpSettings />
+
+        <ContentKindsSettings />
 
         <BackupSettings />
       </div>

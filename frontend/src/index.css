@@ -150,10 +150,18 @@ body {
 /* ============================================================
    Markdown 正文
    ============================================================ */
-/* 内容库编辑器：桌面端与右侧预览保持同高 */
+/* 内容库编辑器：桌面端撑满右栏，滚动只发生在编辑区内部，整页不再跟着滚 */
 @media (min-width: 1024px) {
+  .content-editor {
+    min-height: 0;
+  }
+  .content-editor .cm-editor {
+    height: 100%;
+  }
   .content-editor .cm-scroller {
-    min-height: 520px;
+    min-height: 0;
+    height: 100%;
+    overflow-y: auto;
   }
 }
 
@@ -325,4 +333,13 @@ body {
 .markdown-body .task-list-item input[type="checkbox"] {
   margin-top: 0.45em;
   flex: none;
+}
+
+/* 隐藏横向滚动条：页签这类内容少时不显示滚动条，但保留触摸滚动能力 */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

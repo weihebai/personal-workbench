@@ -15,6 +15,13 @@ import {
   CornerDownLeft,
   Eye,
   EyeOff,
+  ChevronDown,
+  ChevronRight,
+  CalendarCheck,
+  Ticket,
+  Users,
+  ShieldCheck,
+  Lightbulb,
 } from 'lucide-react'
 import { cn, money } from '@/lib/utils'
 import { BrandMark } from '@/components/BrandMark'
@@ -34,6 +41,42 @@ const nav = [
   { to: '/contents', label: '内容', icon: LibraryBig, match: ['/ideas', '/contents'] },
 ]
 
+// 一级菜单的二级入口直接展开在侧栏下；项目详情各页签也在这里按当前项目动态显示
+function getNavChildren(to: string, pathname: string) {
+  if (to === '/') return [
+    { to: '/', label: '总览', icon: LayoutDashboard, exact: true },
+    { to: '/review', label: '每周回顾', icon: CalendarCheck },
+  ]
+  if (to === '/projects') {
+    const id = pathname.match(/^\/projects\/(\d+)/)?.[1]
+    const base = id ? '/projects/' + id : '/projects'
+    return [
+      { to: '/projects', label: '项目', icon: FolderKanban, exact: true },
+      ...(id ? [
+        { to: base, label: '项目概览', icon: FolderKanban, exact: true },
+        { to: base + '/tasks', label: '项目任务', icon: CheckSquare },
+        { to: base + '/finance', label: '项目财务', icon: Wallet },
+        { to: base + '/progress', label: '进度与工时', icon: CalendarCheck },
+        { to: base + '/docs', label: '项目文档', icon: LibraryBig },
+      ] : []),
+      { to: '/tickets', label: '工单', icon: Ticket },
+    ]
+  }
+  if (to === '/payments') return [
+    { to: '/payments', label: '收款', icon: Wallet },
+    { to: '/clients', label: '客户', icon: Users },
+  ]
+  if (to === '/reminders') return [
+    { to: '/reminders', label: '到期提醒', icon: BellRing },
+    { to: '/wechat-filing', label: '备案监控', icon: ShieldCheck },
+  ]
+  if (to === '/contents') return [
+    { to: '/ideas', label: '灵感记录', icon: Lightbulb },
+    { to: '/contents', label: '内容库', icon: LibraryBig },
+  ]
+  return null
+}
+
 // 路径是否落在某个一级入口内；'/' 要精确匹配，否则它会吞掉所有路由
 function within(pathname: string, item: { to: string; match: string[] }) {
   return item.match.some((p) => (p === '/' ? pathname === '/' : pathname === p || pathname.startsWith(p + '/')))
@@ -42,6 +85,24 @@ function within(pathname: string, item: { to: string; match: string[] }) {
 export default function AppShell() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
+  // 一级菜单的子项展开状态：点箭头单独控制，和「当前所在页面」解耦，并记住选择
+  const [collapsedGroups, setCollapsedGroups] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('wb_sidebar_collapsed')
+      const parsed = raw ? JSON.parse(raw) : []
+      return Array.isArray(parsed) ? parsed : []
+    } catch {
+      return []
+    }
+  })
+
+  const toggleGroup = (to: string) => {
+    setCollapsedGroups((current) => {
+      const next = current.includes(to) ? current.filter((key) => key !== to) : [...current, to]
+      localStorage.setItem('wb_sidebar_collapsed', JSON.stringify(next))
+      return next
+    })
+  }
   // 隐私打码：金额、日期、项目/客户名在截图时模糊掉，随时一键切换
   const [masked, setMasked] = useState(() => localStorage.getItem('wb_privacy_mask') === '1')
   const location = useLocation()
@@ -59,6 +120,12 @@ export default function AppShell() {
   })
 
   useEffect(() => setMobileOpen(false), [location.pathname])
+
+  // 只有总览和财务相关页面才显示顶栏的已收/待收
+  const showFinance =
+    location.pathname === '/' ||
+    location.pathname.startsWith('/payments') ||
+    location.pathname.startsWith('/clients')
 
   const badges: Record<string, number> = {
     '/tasks': (data?.counts.todoTasks ?? 0) + (data?.counts.doingTasks ?? 0),
@@ -92,30 +159,73 @@ export default function AppShell() {
             const Icon = item.icon
             const active = within(location.pathname, item)
             const badge = badges[item.to] ?? 0
+            const children = getNavChildren(item.to, location.pathname)
+            const collapsed = collapsedGroups.includes(item.to)
+            const expanded = active && !!children && !collapsed
             return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                className={cn(
-                  'group flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors',
-                  active
-                    ? 'bg-brand-50 text-brand-700'
-                    : 'text-ink-500 hover:bg-ink-50 hover:text-ink-900',
-                )}
-              >
-                <Icon size={16} className={active ? 'text-brand-600' : 'text-ink-400 group-hover:text-ink-600'} />
-                <span className="flex-1">{item.label}</span>
-                {badge > 0 && (
-                  <span
-                    className={cn(
-                      'min-w-4 rounded-full px-1 text-center text-[10px] font-bold leading-4',
-                      item.to === '/reminders' ? 'bg-red-500 text-white' : 'bg-brand-500 text-white',
-                    )}
+              <div key={item.to}>
+                <div className="flex items-center">
+                <NavLink
+                  to={item.to}
+                  className={cn(
+                    'group flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors',
+                    active
+                      ? 'bg-brand-50 text-brand-700'
+                      : 'text-ink-500 hover:bg-ink-50 hover:text-ink-900',
+                  )}
+                >
+                  <Icon size={16} className={active ? 'text-brand-600' : 'text-ink-400 group-hover:text-ink-600'} />
+                  <span className="flex-1">{item.label}</span>
+                  {badge > 0 && (
+                    <span
+                      className={cn(
+                        'min-w-4 rounded-full px-1 text-center text-[10px] font-bold leading-4',
+                        item.to === '/reminders' ? 'bg-red-500 text-white' : 'bg-brand-500 text-white',
+                      )}
+                    >
+                      {badge > 99 ? '99+' : badge}
+                    </span>
+                  )}
+                </NavLink>
+                {children && (
+                  <button
+                    type="button"
+                    aria-expanded={expanded}
+                    aria-label={(collapsed ? '展开' : '收起') + item.label + '子菜单'}
+                    title={collapsed ? '展开子菜单' : '收起子菜单'}
+                    onClick={() => toggleGroup(item.to)}
+                    className="mr-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-ink-400 transition-colors hover:bg-ink-100 hover:text-ink-700"
                   >
-                    {badge > 99 ? '99+' : badge}
-                  </span>
+                    {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                  </button>
                 )}
-              </NavLink>
+                </div>
+                {expanded && (
+                  <div className="ml-5 mt-0.5 space-y-0.5 border-l border-ink-200 pl-2">
+                    {children.map((child) => {
+                      const ChildIcon = child.icon
+                      const childActive = child.exact
+                        ? location.pathname === child.to
+                        : location.pathname === child.to || location.pathname.startsWith(child.to + '/')
+                      return (
+                        <Link
+                          key={child.to}
+                          to={child.to}
+                          className={cn(
+                            'flex items-center gap-2 rounded-md px-2 py-1.5 text-xs transition-colors',
+                            childActive
+                              ? 'bg-brand-50 font-medium text-brand-700'
+                              : 'text-ink-500 hover:bg-ink-50 hover:text-ink-800',
+                          )}
+                        >
+                          <ChildIcon size={13} className={childActive ? 'text-brand-500' : 'text-ink-400'} />
+                          <span className="truncate">{child.label}</span>
+                        </Link>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
             )
           })}
         </nav>
@@ -138,8 +248,8 @@ export default function AppShell() {
         </div>
       </aside>
 
-      {/* 主区域 */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      {/* 主区域：桌面端限制在视口内，页面不再整体滚动，滚动交给子页面自己管 */}
+      <div className="flex min-w-0 flex-1 flex-col lg:h-screen lg:overflow-hidden">
         {/* 顶栏 */}
         <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-[var(--border)] bg-white/90 px-3 backdrop-blur-md sm:px-5">
           <button
@@ -150,21 +260,26 @@ export default function AppShell() {
             <Menu size={18} />
           </button>
 
-          <div className="hidden items-center gap-2 rounded-md bg-emerald-50 px-2 py-1 lg:flex">
-            <span className="dot bg-emerald-500" />
-            <span className="tabular text-xs font-semibold text-emerald-700">
-              已收 {data ? (data.finance.received).toLocaleString('zh-CN') : '—'}
-            </span>
-          </div>
-          <div className="hidden items-center gap-2 rounded-md bg-amber-50 px-2 py-1 lg:flex">
-            <span className="dot bg-amber-500" />
-            <span
-              className="tabular text-xs font-semibold text-amber-700"
-              title="净合同额 - 已收，包含还没排收款计划的欠款"
-            >
-              待收 {data ? (data.finance.unreceived).toLocaleString('zh-CN') : '—'}
-            </span>
-          </div>
+          {/* 财务概览只在总览和财务相关页面显示，写作/设置等工作区不干扰 */}
+          {showFinance && (
+            <>
+              <div className="hidden items-center gap-2 rounded-md bg-emerald-50 px-2 py-1 lg:flex">
+                <span className="dot bg-emerald-500" />
+                <span className="tabular text-xs font-semibold text-emerald-700">
+                  已收 {data ? (data.finance.received).toLocaleString('zh-CN') : '—'}
+                </span>
+              </div>
+              <div className="hidden items-center gap-2 rounded-md bg-amber-50 px-2 py-1 lg:flex">
+                <span className="dot bg-amber-500" />
+                <span
+                  className="tabular text-xs font-semibold text-amber-700"
+                  title="净合同额 - 已收，包含还没排收款计划的欠款"
+                >
+                  待收 {data ? (data.finance.unreceived).toLocaleString('zh-CN') : '—'}
+                </span>
+              </div>
+            </>
+          )}
 
           <div className="flex-1" />
 
@@ -195,7 +310,7 @@ export default function AppShell() {
           </button>
         </header>
 
-        <main className="flex-1 px-3 pb-24 pt-4 sm:px-5 sm:pb-8">
+        <main className="flex-1 px-3 pb-24 pt-4 sm:px-5 sm:pb-8 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain">
           <Outlet />
         </main>
 
@@ -246,18 +361,58 @@ export default function AppShell() {
             {[...nav, { to: '/settings', label: '设置', icon: Settings, match: ['/settings'] }].map((item) => {
               const Icon = item.icon
               const active = within(location.pathname, item)
+              const children = getNavChildren(item.to, location.pathname)
+              const collapsed = collapsedGroups.includes(item.to)
+              const expanded = active && !!children && !collapsed
               return (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  className={cn(
-                    'flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium',
-                    active ? 'bg-brand-50 text-brand-700' : 'text-ink-600',
+                <div key={item.to}>
+                  <div className="flex items-center">
+                  <Link
+                    to={item.to}
+                    className={cn(
+                      'flex flex-1 items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium',
+                      active ? 'bg-brand-50 text-brand-700' : 'text-ink-600',
+                    )}
+                  >
+                    <Icon size={16} />
+                    {item.label}
+                  </Link>
+                  {children && (
+                    <button
+                      type="button"
+                      aria-expanded={expanded}
+                      aria-label={(collapsed ? '展开' : '收起') + item.label + '子菜单'}
+                      onClick={() => toggleGroup(item.to)}
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-400"
+                    >
+                      {expanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+                    </button>
                   )}
-                >
-                  <Icon size={16} />
-                  {item.label}
-                </Link>
+                  </div>
+                  {expanded && (
+                    <div className="ml-5 mt-0.5 space-y-0.5 border-l border-ink-200 pl-2">
+                      {children!.map((child) => {
+                        const ChildIcon = child.icon
+                        const selected = child.exact
+                          ? location.pathname === child.to
+                          : location.pathname === child.to || location.pathname.startsWith(child.to + '/')
+                        return (
+                          <Link
+                            key={child.to}
+                            to={child.to}
+                            onClick={() => setMobileOpen(false)}
+                            className={cn(
+                              'flex items-center gap-2 rounded-md px-2 py-1.5 text-xs',
+                              selected ? 'bg-brand-50 font-medium text-brand-700' : 'text-ink-500',
+                            )}
+                          >
+                            <ChildIcon size={13} /> {child.label}
+                          </Link>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
               )
             })}
             <button

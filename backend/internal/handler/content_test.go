@@ -27,7 +27,16 @@ func newContentRouter(h *Handler) *gin.Engine {
 	r.GET("/contents/:id", h.GetContent)
 	r.PUT("/contents/:id", h.UpdateContent)
 	r.DELETE("/contents/:id", h.DeleteContent)
+	r.GET("/content-kinds", h.ListContentKinds)
+	r.POST("/content-kinds", h.CreateContentKind)
+	r.PUT("/content-kinds/:id", h.UpdateContentKind)
+	r.DELETE("/content-kinds/:id", h.DeleteContentKind)
 	return r
+}
+
+// 测试用的类型校验：和播种的内置四类保持一致
+func testKindExists(k string) bool {
+	return k == "pitfall" || k == "article" || k == "client" || k == "note"
 }
 
 func contentReq(t *testing.T, r *gin.Engine, method, path string, payload any) *httptest.ResponseRecorder {
@@ -60,13 +69,13 @@ func decodeBody[T any](t *testing.T, w *httptest.ResponseRecorder) T {
 
 func TestNormalizeContent(t *testing.T) {
 	// 标题必填（trim 后为空也不行）
-	if msg := normalizeContent(&contentInput{Body: "内容"}); msg != "标题不能为空" {
+	if msg := normalizeContent(testKindExists, &contentInput{Body: "内容"}); msg != "标题不能为空" {
 		t.Fatalf("空标题应报错，得到 %q", msg)
 	}
 
 	// 默认类型/状态 + 标题 trim + 换行归一
 	in := contentInput{Title: "  我的笔记  ", Body: "第一行\r\n第二行\r第三行"}
-	if msg := normalizeContent(&in); msg != "" {
+	if msg := normalizeContent(testKindExists, &in); msg != "" {
 		t.Fatalf("合法输入不该报错: %s", msg)
 	}
 	if in.Title != "我的笔记" {
@@ -80,16 +89,16 @@ func TestNormalizeContent(t *testing.T) {
 	}
 
 	// 非法类型与状态
-	if msg := normalizeContent(&contentInput{Title: "t", Kind: "post"}); msg != "无效的内容类型" {
+	if msg := normalizeContent(testKindExists, &contentInput{Title: "t", Kind: "post"}); msg != "无效的内容类型" {
 		t.Errorf("非法类型应报错，得到 %q", msg)
 	}
-	if msg := normalizeContent(&contentInput{Title: "t", Status: "live"}); msg != "无效的状态" {
+	if msg := normalizeContent(testKindExists, &contentInput{Title: "t", Status: "live"}); msg != "无效的状态" {
 		t.Errorf("非法状态应报错，得到 %q", msg)
 	}
 
 	// 标签去重、去空、trim
 	in = contentInput{Title: "t", Tags: " AI, 前端 ,, AI "}
-	if msg := normalizeContent(&in); msg != "" {
+	if msg := normalizeContent(testKindExists, &in); msg != "" {
 		t.Fatalf("标签清洗失败: %s", msg)
 	}
 	if in.Tags != "AI,前端" {
@@ -101,23 +110,23 @@ func TestNormalizeContent(t *testing.T) {
 	for i := 0; i < 11; i++ {
 		many = append(many, string(rune('a'+i)))
 	}
-	if msg := normalizeContent(&contentInput{Title: "t", Tags: strings.Join(many, ",")}); msg == "" {
+	if msg := normalizeContent(testKindExists, &contentInput{Title: "t", Tags: strings.Join(many, ",")}); msg == "" {
 		t.Error("超过 10 个标签应报错")
 	}
 
 	// 单个标签长度上限
 	longTag := strings.Repeat("灵", contentTagRuneMax+1)
-	if msg := normalizeContent(&contentInput{Title: "t", Tags: longTag}); msg == "" {
+	if msg := normalizeContent(testKindExists, &contentInput{Title: "t", Tags: longTag}); msg == "" {
 		t.Error("超长标签应报错")
 	}
 
 	// 标题按字符计数：200 个中文字符合法，201 个报错
 	okTitle := strings.Repeat("灵", contentTitleMax)
-	if msg := normalizeContent(&contentInput{Title: okTitle}); msg != "" {
+	if msg := normalizeContent(testKindExists, &contentInput{Title: okTitle}); msg != "" {
 		t.Errorf("%d 字标题应合法，得到 %q", contentTitleMax, msg)
 	}
 	tooLong := strings.Repeat("灵", contentTitleMax+1)
-	if msg := normalizeContent(&contentInput{Title: tooLong}); msg == "" {
+	if msg := normalizeContent(testKindExists, &contentInput{Title: tooLong}); msg == "" {
 		t.Error("超过 200 字的标题应报错")
 	}
 }

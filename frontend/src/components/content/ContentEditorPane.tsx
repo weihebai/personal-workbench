@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { Loader2, PanelRight, Trash2 } from 'lucide-react'
+import { ChevronDown, Loader2, PanelRight, Save, Trash2 } from 'lucide-react'
 import {
   api,
   errMsg,
@@ -20,7 +20,8 @@ import { Field, Input } from '@/components/ui/Input'
 import { Select, type Option } from '@/components/ui/Select'
 import { MarkdownEditor } from '@/components/content/MarkdownEditor'
 import { ShareControls } from '@/components/content/ShareControls'
-import { CONTENT_KIND, CONTENT_STATUS } from '@/lib/content'
+import { CONTENT_STATUS, kindPalette } from '@/lib/content'
+import { useContentKinds } from '@/lib/useContentKinds'
 import { cn } from '@/lib/utils'
 
 const STATUS_OPTS: Option[] = Object.entries(CONTENT_STATUS).map(([v, d]) => ({
@@ -68,6 +69,7 @@ export function ContentEditorPane({
   const [dirty, setDirty] = useState(false)
   const [savedAt, setSavedAt] = useState<string | null>(content.updatedAt ?? null)
   const [infoOpen, setInfoOpen] = useState(false)
+  const kinds = useContentKinds()
 
   const formRef = useRef(form)
   formRef.current = form
@@ -217,66 +219,65 @@ export function ContentEditorPane({
     .filter(Boolean)
 
   return (
-    <div className="flex min-h-0 flex-col">
-      <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-[var(--border)] bg-white px-2.5 py-1.5">
-        <span className="text-[11px] text-ink-400">
-          {saving ? '保存中…' : dirty ? '未保存' : savedAt ? '已自动保存' : '已保存'}
-        </span>
-        {err && <span className="text-[11px] text-red-600">{err}</span>}
-        <div className="ml-auto flex items-center gap-1">
-          <Button
-            size="sm"
-            variant="ghost"
-            className="xl:hidden"
-            onClick={() => setInfoOpen((v) => !v)}
-            title="显示/隐藏属性"
-          >
-            <PanelRight size={13} /> 属性
-          </Button>
-          <Button size="sm" variant="ghost" className="text-red-500 hover:bg-red-50 hover:text-red-600" onClick={remove}>
-            <Trash2 size={13} />
-          </Button>
-          <Button size="sm" variant="outline" loading={saving} onClick={() => void persistRef.current()}>
-            {saving ? <Loader2 size={13} className="animate-spin" /> : null} 保存
-          </Button>
-        </div>
-      </div>
-
-      <div className={cn('grid min-h-0 gap-3', infoOpen ? 'grid-cols-1' : 'xl:grid-cols-[minmax(0,1fr)_260px]')}>
-        <div className="min-w-0 space-y-3">
-          <Card className="space-y-2">
-            <input
-              value={form.title}
-              onChange={(e) => updateForm({ title: e.target.value })}
-              placeholder="标题"
-              className="w-full bg-transparent text-lg font-bold tracking-tight text-ink-900 outline-none placeholder:text-ink-300"
-            />
-            <div className="flex flex-wrap gap-1">
-              {(Object.keys(CONTENT_KIND) as ContentKind[]).map((k) => {
-                const d = CONTENT_KIND[k]
-                return (
-                  <button
-                    key={k}
-                    type="button"
-                    onClick={() => updateForm({ kind: k })}
-                    className={cn(
-                      'rounded-md border px-2 py-1 text-[11px] font-medium transition-colors',
-                      form.kind === k ? d.soft : 'border-[var(--border)] bg-white text-ink-500 hover:border-ink-300',
-                    )}
-                  >
-                    {d.label}
-                  </button>
-                )
-              })}
+    <div className="flex min-h-0 flex-col lg:h-full">
+      <div className={cn('grid min-h-0 flex-1 gap-4', infoOpen ? 'grid-cols-1' : 'xl:grid-cols-[minmax(0,1fr)_220px]')}>
+        <div className="flex min-w-0 flex-col gap-4 lg:min-h-0">
+          {/* 标题和类型同一行，减少编辑区上方的重复留白 */}
+          <div className="space-y-3 border-b border-[var(--border)] px-1 pb-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <input
+                value={form.title}
+                onChange={(e) => updateForm({ title: e.target.value })}
+                placeholder="标题"
+                className="min-w-0 flex-1 bg-transparent text-2xl font-bold tracking-tight text-ink-900 outline-none placeholder:text-ink-300"
+              />
+              <Select
+                value={form.kind}
+                onChange={(v) => updateForm({ kind: v })}
+                options={kinds.map((k) => ({
+                  value: k.key,
+                  label: k.label,
+                  dot: kindPalette(k.color).dot,
+                }))}
+                size="sm"
+                className="h-7 w-24 shrink-0 text-[11px]"
+              />
+              {/* 窄屏操作按钮 */}
+              <div className="flex shrink-0 items-center gap-0.5 xl:hidden">
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  title="显示/隐藏属性"
+                  onClick={() => setInfoOpen((v) => !v)}
+                >
+                  <PanelRight size={13} />
+                </Button>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  title="删除这条内容"
+                  className="text-red-500 hover:bg-red-50 hover:text-red-600"
+                  onClick={remove}
+                >
+                  <Trash2 size={13} />
+                </Button>
+                <Button size="icon" variant="outline" title="立即保存" loading={saving} onClick={() => void persistRef.current()}>
+                  {saving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
+                </Button>
+              </div>
             </div>
-          </Card>
+            {err && <p className="text-[11px] text-red-600">{err}</p>}
+          </div>
 
-          {/* 图片直接粘/拖进编辑器：上传后自动插入 Markdown，不再单独开一个图片区 */}
-          <MarkdownEditor
-            value={form.body}
-            onChange={(v) => updateForm({ body: v })}
-            onUploadImage={uploadInlineImage}
-          />
+          {/* 编辑器区域：去掉 Card 包裹，让 MarkdownEditor 自己管理边框 */}
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-white shadow-sm">
+            <MarkdownEditor
+              value={form.body}
+              onChange={(v) => updateForm({ body: v })}
+              onUploadImage={uploadInlineImage}
+              className="lg:min-h-0 lg:flex-1"
+            />
+          </div>
         </div>
 
         {infoOpen && (
@@ -293,7 +294,7 @@ export function ContentEditorPane({
           </div>
         )}
 
-        <div className="hidden space-y-3 xl:block">
+        <div className="hidden min-h-0 space-y-3 overflow-y-auto xl:block">
           <MetaPanel
             form={form}
             updateForm={updateForm}
@@ -302,6 +303,13 @@ export function ContentEditorPane({
             clientOpts={clientOpts}
             previewTags={previewTags}
             content={content}
+            showActions
+            saving={saving}
+            dirty={dirty}
+            savedAt={savedAt}
+            err={err}
+            onSave={() => void persistRef.current()}
+            onRemove={remove}
           />
         </div>
       </div>
@@ -317,6 +325,13 @@ function MetaPanel({
   clientOpts,
   previewTags,
   content,
+  showActions,
+  saving,
+  dirty,
+  savedAt,
+  err,
+  onSave,
+  onRemove,
 }: {
   form: FormState
   updateForm: (patch: Partial<FormState>) => void
@@ -325,51 +340,102 @@ function MetaPanel({
   clientOpts: Option[]
   previewTags: string[]
   content: Content
+  showActions?: boolean
+  saving?: boolean
+  dirty?: boolean
+  savedAt?: string | null
+  err?: string
+  onSave?: () => void
+  onRemove?: () => void
 }) {
+  const [expanded, setExpanded] = useState(false)
+
   return (
     <>
-      <Card className="space-y-3">
-        <Field label="状态">
-          <Select value={form.status} onChange={(v) => updateForm({ status: v as ContentStatus })} options={statusOpts} />
-        </Field>
-        <Field label="标签" hint="逗号分隔，最多 10 个">
-          <Input value={form.tags} onChange={(e) => updateForm({ tags: e.target.value })} placeholder="微信小程序,备案" />
-          {previewTags.length > 0 && (
-            <div className="flex flex-wrap gap-1">
-              {previewTags.map((t) => (
-                <span key={t} className="rounded bg-ink-50 px-1 py-0.5 text-[10px] text-ink-500">
-                  #{t}
-                </span>
-              ))}
-            </div>
-          )}
-        </Field>
-        <Field label="关联项目">
-          <Select value={form.projectId} onChange={(v) => updateForm({ projectId: v })} options={projectOpts} />
-        </Field>
-        <Field label="关联客户">
-          <Select value={form.clientId} onChange={(v) => updateForm({ clientId: v })} options={clientOpts} />
-        </Field>
-        {content.sourceIdeaTitle && (
-          <div className="rounded-md border border-[var(--border)] bg-ink-50/60 px-2 py-1.5 text-[11px] text-ink-400">
-            来源灵感：
-            {content.sourceIdeaId ? (
-              <Link
-                to={'/ideas?open=' + content.sourceIdeaId}
-                className="text-brand-600 hover:underline"
-                title="回到这条灵感"
-              >
-                {content.sourceIdeaTitle}
-              </Link>
-            ) : (
-              <span className="text-ink-600">{content.sourceIdeaTitle}</span>
-            )}
+      {err && <p className="text-[11px] text-red-600">{err}</p>}
+
+      {/* 一个面板，内部分组用分隔线，不再一层层套卡片 */}
+      <div className="rounded-xl border border-[var(--border)] bg-white">
+        {showActions && (
+          <div className="flex items-center gap-2 border-b border-[var(--border)] px-3 py-2.5">
+            <span className="min-w-0 flex-1 truncate text-[11px] text-ink-400">
+              {saving ? '保存中…' : dirty ? '有未保存的改动' : savedAt ? '已自动保存' : '已保存'}
+            </span>
+            <Button
+              size="icon"
+              variant="ghost"
+              title="删除这条内容"
+              className="text-red-500 hover:bg-red-50 hover:text-red-600"
+              onClick={onRemove}
+            >
+              <Trash2 size={13} />
+            </Button>
+            <Button size="sm" variant="outline" loading={saving} onClick={onSave}>
+              <Save size={13} /> 保存
+            </Button>
           </div>
         )}
-      </Card>
-      <Card>
-        <ShareControls content={content} />
-      </Card>
+
+        <div className="space-y-4 p-4">
+          <Field label="状态">
+            <Select value={form.status} onChange={(v) => updateForm({ status: v as ContentStatus })} options={statusOpts} />
+          </Field>
+          <Field label="标签" hint="逗号分隔，最多 10 个">
+            <Input value={form.tags} onChange={(e) => updateForm({ tags: e.target.value })} placeholder="微信小程序,备案" />
+            {previewTags.length > 0 && (
+              <div className="flex flex-wrap gap-1">
+                {previewTags.map((t) => (
+                  <span key={t} className="rounded bg-ink-50 px-1.5 py-0.5 text-[10px] text-ink-500">
+                    #{t}
+                  </span>
+                ))}
+              </div>
+            )}
+          </Field>
+        </div>
+
+        {/* 更多设置：默认折叠，点击展开 */}
+        <div className="border-t border-[var(--border)]">
+          <button
+            type="button"
+            onClick={() => setExpanded((v) => !v)}
+            className="flex w-full items-center justify-between px-4 py-2.5 text-left text-xs font-medium text-ink-500 hover:text-ink-800"
+          >
+            <span>更多设置</span>
+            <ChevronDown size={12} className={cn('transition-transform', expanded && 'rotate-180')} />
+          </button>
+          {expanded && (
+            <div className="space-y-3 px-4 pb-4">
+              <Field label="关联项目">
+                <Select value={form.projectId} onChange={(v) => updateForm({ projectId: v })} options={projectOpts} />
+              </Field>
+              <Field label="关联客户">
+                <Select value={form.clientId} onChange={(v) => updateForm({ clientId: v })} options={clientOpts} />
+              </Field>
+              {content.sourceIdeaTitle && (
+                <div className="rounded-md bg-ink-50 px-2 py-1.5 text-[11px] text-ink-400">
+                  来源灵感：
+                  {content.sourceIdeaId ? (
+                    <Link
+                      to={'/ideas?open=' + content.sourceIdeaId}
+                      className="text-brand-600 hover:underline"
+                      title="回到这条灵感"
+                    >
+                      {content.sourceIdeaTitle}
+                    </Link>
+                  ) : (
+                    <span className="text-ink-600">{content.sourceIdeaTitle}</span>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="border-t border-[var(--border)] p-4">
+          <ShareControls content={content} />
+        </div>
+      </div>
     </>
   )
 }

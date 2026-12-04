@@ -3,7 +3,8 @@ import { FileText, Plus } from 'lucide-react'
 import type { Content } from '@/lib/api'
 import { Button } from '@/components/ui/Button'
 import { Badge, Card, Skeleton } from '@/components/ui/Layout'
-import { CONTENT_KIND, CONTENT_STATUS } from '@/lib/content'
+import { CONTENT_STATUS, findKind, kindPalette } from '@/lib/content'
+import { useContentKinds } from '@/lib/useContentKinds'
 import { fmtDate } from '@/lib/utils'
 
 export function ProjectDocuments({ projectContents, contentsLoading, contentsError, creating, onCreate }: {
@@ -13,6 +14,8 @@ export function ProjectDocuments({ projectContents, contentsLoading, contentsErr
   creating: boolean
   onCreate: () => void
 }) {
+  const kinds = useContentKinds()
+
   return (
       <Card padding={false}>
         <div className="flex items-center justify-between border-b border-[var(--border)] px-3 py-2">
@@ -34,7 +37,7 @@ export function ProjectDocuments({ projectContents, contentsLoading, contentsErr
         ) : projectContents && projectContents.items.length > 0 ? (
           <div className="divide-y divide-[var(--border)]">
             {projectContents.items.map((content) => {
-              const kind = CONTENT_KIND[content.kind]
+              const kind = findKind(kinds, content.kind)
               const status = CONTENT_STATUS[content.status]
               return (
                 <Link
@@ -46,7 +49,7 @@ export function ProjectDocuments({ projectContents, contentsLoading, contentsErr
                     <span className="block truncate text-xs font-medium text-ink-800">{content.title || '未命名内容'}</span>
                     {content.excerpt && <span className="mt-0.5 block truncate text-[10px] text-ink-400">{content.excerpt}</span>}
                   </span>
-                  <Badge soft={kind.soft}>{kind.label}</Badge>
+                  <Badge soft={kindPalette(kind.color).soft}>{kind.label}</Badge>
                   <Badge soft={status.soft}>{status.label}</Badge>
                   <span className="shrink-0 text-[10px] text-ink-400">{fmtDate(content.updatedAt)}</span>
                 </Link>

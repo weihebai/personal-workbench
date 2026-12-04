@@ -360,6 +360,19 @@ type Content struct {
 	CoverURL        string   `gorm:"-" json:"coverUrl"`
 }
 
+// 内容库类型：内置四类不可删除，可改名改色，也允许新增自定义类型。
+// contents.kind 存的是这里的 key，保证已有数据不迁移。
+type ContentKind struct {
+	Base
+	Key      string `gorm:"size:32;uniqueIndex;not null" json:"key"`
+	Label    string `gorm:"size:32;not null" json:"label"`
+	// 调色板 key（rose/sky/brand/violet/emerald/amber/cyan/slate），具体色值由前端映射
+	Color    string `gorm:"size:16" json:"color"`
+	Sort     int    `gorm:"default:0" json:"sort"`
+	Builtin  bool   `gorm:"not null;default:false" json:"builtin"`
+	Archived bool   `gorm:"not null;default:false" json:"archived"`
+}
+
 // 标签
 type Tag struct {
 	Base
@@ -417,7 +430,7 @@ func AllModels() []any {
 	return []any{
 		&User{}, &LoginAttempt{}, &Client{}, &Project{}, &Payment{}, &Task{},
 		&Reminder{}, &Milestone{}, &Tag{}, &Taggable{}, &Setting{}, &Idea{},
-		&Content{}, &Subtask{}, &Attachment{}, &WorkLog{},
+		&Content{}, &ContentKind{}, &Subtask{}, &Attachment{}, &WorkLog{},
 		&Ticket{}, &TicketMessage{}, &FilingMonitor{},
 	}
 }

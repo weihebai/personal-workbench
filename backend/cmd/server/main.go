@@ -269,6 +269,11 @@ func main() {
 			authed.POST("/contents/:id/share/rotate", h.RotateContentShare)
 			authed.DELETE("/contents/:id/share", h.RevokeContentShare)
 
+	authed.GET("/content-kinds", h.ListContentKinds)
+	authed.POST("/content-kinds", h.CreateContentKind)
+	authed.PUT("/content-kinds/:id", h.UpdateContentKind)
+	authed.DELETE("/content-kinds/:id", h.DeleteContentKind)
+
 			// 工单（客户反馈）：内部看板、录入、推进、结案
 			authed.GET("/tickets", h.ListTickets)
 			authed.POST("/tickets", h.CreateTicket)

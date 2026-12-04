@@ -24,10 +24,6 @@ const (
 	contentListBodyCut = 400
 )
 
-var contentKinds = map[string]bool{
-	"pitfall": true, "article": true, "client": true, "note": true,
-}
-
 var contentStatuses = map[string]bool{
 	"draft": true, "ready": true, "published": true, "archived": true,
 }
@@ -48,7 +44,7 @@ func limitJSONBody(c *gin.Context) {
 }
 
 // normalizeContent 统一清洗与校验，返回空串表示通过。
-func normalizeContent(in *contentInput) string {
+func normalizeContent(kindValid func(string) bool, in *contentInput) string {
 	in.Title = strings.TrimSpace(in.Title)
 	if in.Title == "" {
 		return "标题不能为空"
@@ -66,7 +62,7 @@ func normalizeContent(in *contentInput) string {
 
 	if in.Kind == "" {
 		in.Kind = "note"
-	} else if !contentKinds[in.Kind] {
+	} else if kindValid != nil && !kindValid(in.Kind) {
 		return "无效的内容类型"
 	}
 	if in.Status == "" {
@@ -394,7 +390,13 @@ func (h *Handler) ContentStats(c *gin.Context) {
 		Count int64
 	}
 	h.DB.Model(&model.Content{}).Select("kind, COUNT(*) as count").Group("kind").Scan(&kindRows)
-	byKind := map[string]int64{"pitfall": 0, "article": 0, "client": 0, "note": 0}
+	// 先把所有已定义类型补 0，前端筛选和统计就不会缺项；再按实际内容填充计数
+	byKind := map[string]int64{}
+	var definedKinds []model.ContentKind
+	h.DB.Select("key").Where("archived = ?", false).Find(&definedKinds)
+	for _, k := range definedKinds {
+		byKind[k.Key] = 0
+	}
 	var total int64
 	for _, r := range kindRows {
 		byKind[r.Kind] = r.Count
@@ -428,7 +430,7 @@ func (h *Handler) CreateContent(c *gin.Context) {
 		badRequest(c, "参数错误")
 		return
 	}
-	if msg := normalizeContent(&in); msg != "" {
+	if msg := normalizeContent(h.contentKindExists, &in); msg != "" {
 		badRequest(c, msg)
 		return
 	}
@@ -476,7 +478,7 @@ func (h *Handler) UpdateContent(c *gin.Context) {
 		badRequest(c, "参数错误")
 		return
 	}
-	if msg := normalizeContent(&in); msg != "" {
+	if msg := normalizeContent(h.contentKindExists, &in); msg != "" {
 		badRequest(c, msg)
 		return
 	}
@@ -544,7 +546,7 @@ func (h *Handler) CreateContentFromIdea(c *gin.Context) {
 	}
 	if in.Kind == "" {
 		in.Kind = "article"
-	} else if !contentKinds[in.Kind] {
+	} else if !h.contentKindExists(in.Kind) {
 		badRequest(c, "无效的内容类型")
 		return
 	}

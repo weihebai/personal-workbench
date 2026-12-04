@@ -1,32 +1,28 @@
-import { useEffect, useMemo, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useEffect } from 'react'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, FileText, Link2, Plus, Search, ShieldAlert, StickyNote, Briefcase, Inbox } from 'lucide-react'
-import { api, type Content, type ContentKind, type ContentStats } from '@/lib/api'
+import { api, type Content, type ContentStats } from '@/lib/api'
 import { Button } from '@/components/ui/Button'
-import { Card, EmptyState, PageHeader, Skeleton } from '@/components/ui/Layout'
+import { Card, EmptyState, Skeleton } from '@/components/ui/Layout'
+import { Select, type Option } from '@/components/ui/Select'
 import { cn, fmtDate } from '@/lib/utils'
-import { CONTENT_KIND, CONTENT_STATUS, shareState } from '@/lib/content'
+import { CONTENT_STATUS, findKind, kindPalette, shareState } from '@/lib/content'
+import { useContentKinds } from '@/lib/useContentKinds'
 import { ContentEditorPane } from '@/components/content/ContentEditorPane'
 
-const KIND_ICON: Record<ContentKind, React.ReactNode> = {
+const STATUS_FILTER: Option[] = [
+  { value: '', label: '全部状态' },
+  ...Object.entries(CONTENT_STATUS).map(([v, d]) => ({ value: v, label: d.label, dot: d.color })),
+]
+
+// 内置类型的图标；自定义类型没有专属图标，统一用文档图标
+const KIND_ICON: Record<string, React.ReactNode> = {
   pitfall: <ShieldAlert size={13} />,
   article: <FileText size={13} />,
   client: <Briefcase size={13} />,
   note: <StickyNote size={13} />,
 }
-
-const KIND_TONE: Record<ContentKind, string> = {
-  pitfall: 'bg-rose-50 text-rose-600',
-  article: 'bg-sky-50 text-sky-600',
-  client: 'bg-brand-50 text-brand-600',
-  note: 'bg-violet-50 text-violet-600',
-}
-
-const KIND_TABS = [
-  { key: '' as const, label: '全部' },
-  ...(Object.keys(CONTENT_KIND) as ContentKind[]).map((k) => ({ key: k, label: CONTENT_KIND[k].label })),
-]
 
 /**
  * 内容库：左栏紧凑列表 + 右栏原地编辑。
@@ -38,9 +34,24 @@ export default function ContentsPage() {
   const contentId = id ? Number(id) : 0
   const navigate = useNavigate()
   const qc = useQueryClient()
-  const [kind, setKind] = useState<ContentKind | ''>('')
-  const [status, setStatus] = useState('')
-  const [q, setQ] = useState('')
+  // 筛选条件放 URL：刷新、收藏、分享都能还原，和选中项 :id 保持一致
+  const [searchParams, setSearchParams] = useSearchParams()
+  const kind = searchParams.get('kind') ?? ''
+  const status = searchParams.get('status') ?? ''
+  const q = searchParams.get('q') ?? ''
+
+  // 只改传进来的字段，空值就从地址栏移除；用 replace 避免每敲一个字都多一条历史
+  const setFilter = (patch: Record<string, string>) => {
+    const next = new URLSearchParams(searchParams)
+    for (const [key, value] of Object.entries(patch)) {
+      if (value) next.set(key, value)
+      else next.delete(key)
+    }
+    setSearchParams(next, { replace: true })
+  }
+  const setKind = (v: string) => setFilter({ kind: v })
+  const setStatus = (v: string) => setFilter({ status: v })
+  const setQ = (v: string) => setFilter({ q: v })
 
   const { data, isLoading } = useQuery({
     queryKey: ['contents', kind, status, q],
@@ -62,6 +73,20 @@ export default function ContentsPage() {
   })
 
   const items = data?.items ?? []
+  const kinds = useContentKinds()
+  // 类型筛选跟着接口走，后台新增类型后这里自动多一项；计数放在右侧 hint 里
+  const kindOptions: Option[] = [
+    { value: '', label: '全部类型', hint: stats ? String(stats.total) : '' },
+    ...kinds.map((k) => {
+      const n = stats?.byKind[k.key]
+      return {
+        value: k.key,
+        label: k.label,
+        dot: kindPalette(k.color).dot,
+        hint: typeof n === 'number' && n > 0 ? String(n) : '',
+      }
+    }),
+  ]
 
   // 桌面端第一次进来没有选中项时，直接落在最近更新的一条上，少一次点击
   useEffect(() => {
@@ -88,87 +113,65 @@ export default function ContentsPage() {
     },
   })
 
-  const total = data?.total ?? 0
   const selected = contentId > 0
 
   return (
     // 内容库是工作区：桌面端撑满视口高度，左右两栏各自滚动，页面本身不再滚
     <div className="flex flex-col lg:h-[calc(100dvh_-_6.5rem)]">
-      <PageHeader
-        title="内容库"
-        desc={`共 ${total} 条${stats && stats.shared > 0 ? ` · ${stats.shared} 条已开启分享` : ''}`}
-        actions={
-          <Button size="sm" loading={create.isPending} onClick={() => create.mutate()}>
-            <Plus size={14} /> 新建
-          </Button>
-        }
-      />
-
-      <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[280px_minmax(0,1fr)]">
+      {/* 不再单独占一行页面标题：左侧二级导航已表明位置，新建入口放进列表区 */}
+      <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[200px_minmax(0,1fr)]">
         {/* 左栏：筛选 + 紧凑列表 */}
         <div className={cn('min-h-0 min-w-0 flex-col', selected ? 'hidden lg:flex' : 'flex')}>
-          <div className="mb-2 flex flex-wrap gap-1">
-            {KIND_TABS.map((t) => {
-              const n = t.key ? stats?.byKind[t.key] : stats?.total
-              return (
-                <button
-                  key={t.key}
-                  onClick={() => setKind(t.key)}
-                  className={cn(
-                    'rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors',
-                    kind === t.key
-                      ? 'border-brand-300 bg-brand-50 text-brand-700'
-                      : 'border-[var(--border)] bg-white text-ink-500 hover:border-ink-300',
-                  )}
-                >
-                  {t.label}
-                  {typeof n === 'number' && n > 0 && <span className="ml-1 text-ink-400">{n}</span>}
-                </button>
-              )
-            })}
-          </div>
-
-          <div className="mb-2 flex items-center gap-1.5">
-            <div className="relative flex-1">
-              <Search size={12} className="absolute left-2 top-1/2 -translate-y-1/2 text-ink-400" />
-              <input
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="搜标题、正文、标签…"
-                className="h-7 w-full rounded-md border border-[var(--border)] bg-white pl-6 pr-2 text-[11px] outline-none placeholder:text-ink-400 focus:border-brand-300"
+          <div className="mb-3 space-y-2">
+            <div className="flex items-center gap-2">
+              <div className="relative min-w-0 flex-1">
+                <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-400" />
+                <input
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  placeholder="搜标题、正文、标签…"
+                  className="h-8 w-full rounded-lg border border-[var(--border)] bg-white pl-7 pr-2 text-xs outline-none placeholder:text-ink-400 focus:border-brand-400 focus:ring-2 focus:ring-brand-500/12"
+                />
+              </div>
+              <Button size="sm" className="h-8 shrink-0" loading={create.isPending} onClick={() => create.mutate()}>
+                <Plus size={14} /> 新建
+              </Button>
+            </div>
+            <div className="flex items-center gap-2">
+              <Select
+                value={kind}
+                onChange={setKind}
+                options={kindOptions}
+                size="sm"
+                className="h-8 min-w-0 flex-1 text-xs"
+              />
+              <Select
+                value={status}
+                onChange={setStatus}
+                options={STATUS_FILTER}
+                size="sm"
+                className="h-8 w-24 shrink-0 text-xs"
               />
             </div>
-            <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
-              className="h-7 shrink-0 rounded-md border border-[var(--border)] bg-white px-1.5 text-[11px] text-ink-600 outline-none focus:border-brand-300"
-            >
-              <option value="">全部状态</option>
-              {Object.entries(CONTENT_STATUS).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v.label}
-                </option>
-              ))}
-            </select>
           </div>
 
-          <Card padding={false} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-[var(--border)] bg-white">
             {isLoading ? (
-              <div className="space-y-1 p-2">
+              <div className="space-y-1 p-3">
                 {[0, 1, 2, 3, 4].map((i) => (
-                  <Skeleton key={i} className="h-10" />
+                  <Skeleton key={i} className="h-12" />
                 ))}
               </div>
             ) : items.length === 0 ? (
               <EmptyState
-                icon={<Inbox size={18} />}
+                icon={<Inbox size={20} />}
                 title={kind || status || q ? '没有匹配的内容' : '还没有内容'}
                 desc={kind || status || q ? '换个筛选条件试试' : '点右上角「新建」开始写'}
               />
             ) : (
-              <ul className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+              <ul className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1.5">
                 {items.map((it) => {
-                  const k = CONTENT_KIND[it.kind] ?? CONTENT_KIND.note
+                  const meta = findKind(kinds, it.kind)
                   const share = shareState(it)
                   const active = it.id === contentId
                   return (
@@ -177,25 +180,28 @@ export default function ContentsPage() {
                         type="button"
                         onClick={() => navigate(`/contents/${it.id}`)}
                         className={cn(
-                          'flex w-full items-center gap-2 border-b border-[var(--border)] px-2.5 py-2 text-left transition-colors last:border-b-0',
-                          active ? 'bg-brand-50/70' : 'hover:bg-ink-50/70',
+                          'relative flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors',
+                          active ? 'bg-brand-50/80 text-brand-700' : 'text-ink-700 hover:bg-ink-50',
                         )}
                       >
-                        <span className={cn('flex h-6 w-6 shrink-0 items-center justify-center rounded', KIND_TONE[it.kind] ?? KIND_TONE.note)}>
-                          {KIND_ICON[it.kind] ?? KIND_ICON.note}
+                        {active && (
+                          <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-brand-500" />
+                        )}
+                        <span className={cn('flex h-7 w-7 shrink-0 items-center justify-center rounded-md', kindPalette(meta.color).soft)}>
+                          {KIND_ICON[meta.key] ?? <StickyNote size={13} />}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className={cn('block truncate text-xs font-medium', active ? 'text-brand-700' : 'text-ink-800')}>
+                          <span className={cn('block truncate text-[13px] font-medium', active ? 'text-brand-700' : 'text-ink-800')}>
                             {it.title || '未命名内容'}
                           </span>
-                          <span className="mt-0.5 flex items-center gap-1.5 text-[10px] text-ink-400">
-                            <span>{k.label}</span>
+                          <span className="mt-0.5 flex items-center gap-1.5 text-[11px] text-ink-400">
+                            <span>{meta.label}</span>
                             <span>·</span>
                             <span>{fmtDate(it.updatedAt)}</span>
                           </span>
                         </span>
                         {share !== 'none' && (
-                          <Link2 size={11} className={share === 'active' ? 'shrink-0 text-emerald-500' : 'shrink-0 text-amber-500'} />
+                          <Link2 size={12} className={share === 'active' ? 'shrink-0 text-emerald-500' : 'shrink-0 text-amber-500'} />
                         )}
                       </button>
                     </li>
@@ -203,11 +209,11 @@ export default function ContentsPage() {
                 })}
               </ul>
             )}
-          </Card>
+          </div>
         </div>
 
         {/* 右栏：原地编辑 */}
-        <div className={cn('min-w-0 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain', !selected && 'hidden lg:block')}>
+        <div className={cn('min-w-0 lg:flex lg:min-h-0 lg:flex-col lg:overflow-hidden', !selected && 'hidden lg:block')}>
           <div className="mb-2 lg:hidden">
             <Button size="sm" variant="ghost" onClick={() => navigate('/contents')}>
               <ArrowLeft size={13} /> 返回列表

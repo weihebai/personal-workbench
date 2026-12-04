@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"personal-workbench/internal/config"
+	"personal-workbench/internal/database"
 	"personal-workbench/internal/model"
 
 	"github.com/glebarez/sqlite"
@@ -35,6 +36,10 @@ func newTestHandler(t *testing.T) (*Handler, string) {
 	})
 	if err := db.AutoMigrate(model.AllModels()...); err != nil {
 		t.Fatalf("迁移失败: %v", err)
+	}
+	// 内容类型是数据表驱动的，测试库也要播种内置四类，否则建内容会被判成无效类型
+	if err := database.SeedContentKinds(db); err != nil {
+		t.Fatalf("播种内容类型失败: %v", err)
 	}
 
 	uploadDir := filepath.Join(dir, "uploads")
